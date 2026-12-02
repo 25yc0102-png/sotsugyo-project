@@ -2742,11 +2742,42 @@ h1 span {
 
 .cabinet-reel-face {
   height: 52%;
+  isolation: isolate;
   border: 1px solid #b87b2c;
   border-radius: 4px;
   background: linear-gradient(90deg, #a65d25, #fff5d8 13%, #fffaf0 50%, #f1d78f 88%, #98431e);
   box-shadow: inset 0 0 10px #9a5d2444, 0 3px 7px #1e0e0e99;
   transform: translateY(-50%) rotateX(calc(var(--face-index) * 72deg)) translateZ(clamp(52px, 16vw, 92px));
+}
+
+.cabinet-reel-photo {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 2px;
+  object-fit: cover;
+  opacity: 0.74;
+  filter: saturate(0.75) sepia(0.12);
+}
+
+.cabinet-reel-glyph,
+.cabinet-reel-name {
+  position: relative;
+  z-index: 2;
+  padding: 2px 4px;
+  border-radius: 3px;
+  background: #fff8e9df;
+  box-shadow: 0 1px 3px #24100f88;
+}
+
+.cabinet-reel-glyph {
+  text-shadow: 0 1px 0 #fff6cf, 0 2px 2px #29120f66;
+}
+
+.cabinet-reel-name {
+  color: #201411;
 }
 
 .cabinet-lever-control {
@@ -2813,11 +2844,6 @@ h1 span {
   min-height: 136px;
 }
 
-.shop-details,
-.sample-detail-note {
-  display: none;
-}
-
 @media (max-width: 720px) {
   .cabinet-wrap {
     width: min(100%, 480px);
@@ -2851,15 +2877,10 @@ h1 span {
     margin: 8px 0;
     padding: 8px 0;
     display: grid;
-    font-size: 9px;
+    font-size: 10px;
     overflow-wrap: anywhere;
   }
 
-  .sample-detail-note {
-    display: block;
-    margin: 0;
-    font-size: 9px;
-  }
 }
 
 @media (max-width: 480px) {
@@ -2904,4 +2925,62 @@ h1 span {
   .cabinet-reel-window-3 { left: 58%; }
   .cabinet-reel-window { width: 22%; }
   .cabinet-lever-control { left: 87%; width: 14%; }
+}
+
+.cabinet-wrap {
+  width: min(100%, 960px);
+}
+
+.shop-card-body {
+  color: #172b24;
+}
+
+.shop-meta {
+  color: #43564a;
+}
+
+.genre-label {
+  color: #a83227;
+}
+
+.meta-divider {
+  color: #737f76;
+}
+
+.shop-name {
+  color: #172b24;
+}
+
+.shop-catch {
+  color: #45554c;
+}
+
+.shop-details {
+  display: grid;
+  border-color: #d7dfd8;
+  color: #394a40;
+}
+
+.detail-symbol {
+  color: #124a38;
+}
+
+.shop-link {
+  color: #124a38;
+}
+
+.shop-link:hover {
+  color: #a83227;
+}
+
+@media (max-width: 720px) {
+  .cabinet-wrap {
+    width: min(100%, 480px);
+  }
+}
+
+@media (max-width: 480px) {
+  .cabinet-wrap {
+    width: min(100%, 420px);
+  }
 }

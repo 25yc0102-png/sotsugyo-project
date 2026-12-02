@@ -268,6 +268,15 @@
                         class="cabinet-reel-face"
                         :style="{ '--face-index': faceIndex }"
                       >
+                        <img
+                          v-if="reelShop.photoUrl && !failedShopPhotos[reelShop.id]"
+                          class="cabinet-reel-photo"
+                          :src="reelShop.photoUrl"
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          @error="handleShopPhotoError(reelShop.id)"
+                        >
                         <strong class="cabinet-reel-glyph">{{ reelShop.glyph }}</strong>
                         <span class="cabinet-reel-name">{{ reelShop.name }}</span>
                       </div>
@@ -309,8 +318,17 @@
               <div class="shop-grid" aria-live="polite">
                 <article v-for="shop in drawnShops" :key="shop.id" class="shop-card">
                   <div class="shop-photo-wrap">
-                    <div class="photo-placeholder" aria-hidden="true">{{ shop.genreLabel }}</div>
-                    <span class="distance-badge">{{ shop.distanceMeters }}m</span>
+                    <img
+                      v-if="shop.photoUrl && !failedShopPhotos[shop.id]"
+                      class="shop-photo"
+                      :src="shop.photoUrl"
+                      :alt="`${shop.name}の店舗写真`"
+                      loading="lazy"
+                      decoding="async"
+                      @error="handleShopPhotoError(shop.id)"
+                    >
+                    <div v-else class="photo-placeholder" aria-hidden="true">{{ shop.genreLabel }}</div>
+                    <span v-if="shop.distanceMeters != null" class="distance-badge">{{ shop.distanceMeters }}m</span>
                   </div>
                   <div class="shop-card-body">
                     <div class="shop-meta">

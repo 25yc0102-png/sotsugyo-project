@@ -114,6 +114,7 @@ createApp({
     const selectedCuisines = ref([]);
     const candidateShops = ref([]);
     const drawnShops = ref([]);
+    const failedShopPhotos = ref({});
     const reelRunning = ref([false, false, false]);
     const reelStopCount = ref(0);
     const isSearching = ref(false);
@@ -195,6 +196,10 @@ createApp({
         washoku: "肴",
       };
       return cuisineSymbols[shop.cuisine] ?? "酒";
+    }
+
+    function handleShopPhotoError(shopId) {
+      failedShopPhotos.value = { ...failedShopPhotos.value, [shopId]: true };
     }
 
     function getReelCandidates(index) {
@@ -364,6 +369,7 @@ createApp({
       canContinueFromLocation,
       drawnShops,
       errorMessage,
+      failedShopPhotos,
       genre,
       genres,
       isIzakaya,
@@ -384,6 +390,7 @@ createApp({
       resultMessage,
       resultMessageVisible,
       getReelCandidates,
+      handleShopPhotoError,
       screen,
       selectedLocationLabel,
       selectedCuisines,
