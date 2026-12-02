@@ -45,40 +45,6 @@ const appetiteLabels = Object.fromEntries(appetites.map(({ id, label }) => [id, 
 const allowedMoods = new Set(moods.map(({ id }) => id));
 const allowedCuisines = new Set(cuisines.map(({ id }) => id));
 const allowedAppetites = new Set(appetites.map(({ id }) => id));
-const distanceSamples = [280, 620, 910, 1650, 2100, 2800];
-const mockShops = genres
-  .filter((genre) => genre.id !== "any")
-  .flatMap((genre) =>
-    budgets
-      .filter((budget) => budget.id !== "any")
-      .flatMap((budget) =>
-        appetites.flatMap((appetite, appetiteIndex) =>
-          distanceSamples.map((distanceMeters, distanceIndex) => {
-            const cuisine = ["yakitori", "seafood", "washoku", "chinese", "kushikatsu"][
-              (distanceIndex + appetiteIndex) % 5
-            ];
-            const mood = (distanceIndex + appetiteIndex) % 2 === 0 ? "calm" : "lively";
-
-            return {
-              id: `${genre.id}-${budget.id}-${appetite.id}-${distanceIndex + 1}`,
-              name: `${genre.label}サンプル店 ${distanceIndex + 1}`,
-              genreId: genre.id,
-              genreLabel: genre.label,
-              budgetId: budget.id,
-              budgetLabel: budget.id === "cheap" ? "〜3,000円（サンプル）" : "3,000〜5,000円（サンプル）",
-              appetiteId: appetite.id,
-              appetiteLabel: appetite.label,
-              station: "サンプル駅周辺",
-              address: "サンプル住所（架空）",
-              catch: "画面確認用に用意した架空の店舗データです。",
-              distanceMeters,
-              cuisine: genre.id === "izakaya" ? cuisine : null,
-              mood: genre.id === "izakaya" ? mood : null,
-            };
-          }),
-        ),
-      ),
-  );
 
 async function searchShops(criteria) {
   const validCriteria = criteria
@@ -100,20 +66,35 @@ async function searchShops(criteria) {
     throw new TypeError("検索条件が正しくありません。選択内容を確認してください。");
   }
 
-  const selectedMoods = new Set(criteria.moods);
-  const selectedCuisines = new Set(criteria.cuisines);
+  const budgetMap = {
+    cheap: "under3000",
+    moderate: "3001to5000",
+    any: "any",
+  };
+  const location = criteria.location.kind === "current"
+    ? { lat: criteria.location.latitude, lng: criteria.location.longitude }
+    : { place: criteria.location.query };
 
-  return mockShops
-    .filter((shop) => criteria.genre === "any" || shop.genreId === criteria.genre)
-    .filter((shop) => criteria.budget === "any" || shop.budgetId === criteria.budget)
-    .filter((shop) => shop.appetiteId === criteria.appetite)
-    .filter((shop) => shop.distanceMeters <= criteria.rangeMeters)
-    .map((shop) => ({
-      ...shop,
-      preferenceScore: Number(selectedMoods.has(shop.mood))
-        + Number(selectedCuisines.has(shop.cuisine)),
-    }))
-    .sort((first, second) => second.preferenceScore - first.preferenceScore);
+  const response = await fetch("/api/shops/search", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      genre: criteria.genre,
+      budget: budgetMap[criteria.budget],
+      rangeMeters: criteria.rangeMeters,
+      moods: criteria.moods,
+      cuisines: criteria.cuisines,
+      ...location,
+    }),
+  });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.detail || "店舗検索に失敗しました。しばらくしてからもう一度お試しください。");
+  }
+
+  const data = await response.json();
+  return data.shops;
 }
 
 createApp({
@@ -134,6 +115,7 @@ createApp({
     const candidateShops = ref([]);
     const drawnShops = ref([]);
     const reelRunning = ref([false, false, false]);
+    const reelStopCount = ref(0);
     const isSearching = ref(false);
     const isSpinning = ref(false);
     const isPulling = ref(false);
@@ -188,26 +170,43 @@ createApp({
       () => `${selectedLocationLabel.value}・${selectedBudgetLabel.value}・${selectedAppetiteLabel.value}・${selectedGenreLabel.value}・${selectedRangeLabel.value}`,
     );
     const resultCount = computed(() => String(drawnShops.value.length));
-    const detailsVisible = computed(() => drawnShops.value.length > 0 && !isSpinning.value);
     const resultMessageVisible = computed(() => drawnShops.value.length === 0);
     const cabinetDescription = computed(() => {
       if (drawnShops.value.length === 0) {
-        return `めしガチャの3D筐体。${slotStatus.value}。ドラッグして角度を変えられます。`;
+        return `めしガチャのスロットマシン。${slotStatus.value}`;
       }
 
       const results = drawnShops.value.map((shop, index) => (
         reelRunning.value[index]
-          ? `${index + 1}本目は抽選中`
+          ? `${index + 1}本目は候補店を抽選中`
           : `${index + 1}本目は${shop.name}`
       ));
-      return `めしガチャの3D筐体。${results.join("、")}。ドラッグして角度を変えられます。`;
+      return `めしガチャのスロットマシン。${results.join("、")}`;
     });
-    const cabinetHost = ref(null);
-    const cabinetReady = ref(false);
-    const cabinetError = ref("");
-    let cabinetScene = null;
-    let cabinetModulePromise = null;
-    let cabinetGeneration = 0;
+
+    function getShopSymbol(shop) {
+      if (shop.genreId === "ramen") return "麺";
+      if (shop.genreId === "cafe") return "珈";
+      const cuisineSymbols = {
+        chinese: "餃",
+        yakitori: "串",
+        seafood: "魚",
+        kushikatsu: "揚",
+        washoku: "肴",
+      };
+      return cuisineSymbols[shop.cuisine] ?? "酒";
+    }
+
+    function getReelCandidates(index) {
+      const winner = drawnShops.value[index];
+      if (!winner) return [];
+      const candidates = candidateShops.value.filter((shop) => shop.id !== winner.id);
+      const reelShops = [winner, ...candidates];
+      return Array.from({ length: 5 }, (_, position) => {
+        const shop = reelShops[position % reelShops.length];
+        return { ...shop, glyph: getShopSymbol(shop) };
+      });
+    }
 
     function toggleSelection(selection, value) {
       selection.value = selection.value.includes(value)
@@ -270,83 +269,13 @@ createApp({
       return shuffled;
     }
 
-    function getShopSymbol(shop) {
-      if (shop.genreId === "ramen") return "麺";
-      if (shop.genreId === "cafe") return "珈";
-      const cuisineSymbols = {
-        chinese: "餃",
-        yakitori: "串",
-        seafood: "魚",
-        kushikatsu: "揚",
-        washoku: "肴",
-      };
-      return cuisineSymbols[shop.cuisine] ?? "酒";
-    }
-
-    async function syncCabinet() {
-      const generation = cabinetGeneration;
-      if (screen.value !== "results") return;
-
-      await Vue.nextTick();
-      if (generation !== cabinetGeneration || screen.value !== "results") return;
-      const host = cabinetHost.value;
-      if (!host) return;
-
-      try {
-        if (!cabinetScene) {
-          cabinetModulePromise ??= import("./cabinet-3d.js").then((module) => module.createCabinetScene);
-          const createCabinetScene = await cabinetModulePromise;
-          if (generation !== cabinetGeneration || screen.value !== "results") return;
-          if (!cabinetScene) cabinetScene = createCabinetScene(host);
-        }
-
-        cabinetScene.update({
-          shops: drawnShops.value.map((shop) => ({
-            glyph: getShopSymbol(shop),
-            name: shop.name,
-            genreLabel: shop.genreLabel,
-            distanceMeters: shop.distanceMeters,
-          })),
-          running: reelRunning.value,
-          pulling: isPulling.value,
-          reducedMotion,
-        });
-        cabinetReady.value = true;
-        cabinetError.value = "";
-      } catch (error) {
-        console.error("3D筐体の初期化に失敗しました。", error);
-        cabinetError.value = "3D筐体を読み込めませんでした。インターネット接続とWebGL対応ブラウザーを確認してください。";
-        cabinetReady.value = false;
-      }
-    }
-
-    Vue.watch(
-      [screen, drawnShops, reelRunning, isPulling],
-      async ([currentScreen]) => {
-        if (currentScreen !== "results") {
-          cabinetGeneration += 1;
-          cabinetScene?.dispose();
-          cabinetScene = null;
-          cabinetReady.value = false;
-          cabinetError.value = "";
-          return;
-        }
-        await syncCabinet();
-      },
-      { deep: true, flush: "post" },
-    );
-
-    Vue.onBeforeUnmount(() => {
-      cabinetGeneration += 1;
-      cabinetScene?.dispose();
-    });
-
     async function revealDraw() {
       const previousIds = new Set(drawnShops.value.map((shop) => shop.id));
       const freshCandidates = candidateShops.value.filter((shop) => !previousIds.has(shop.id));
       const pool = freshCandidates.length >= 3 ? freshCandidates : candidateShops.value;
       drawnShops.value = shuffle(pool).slice(0, 3);
       reelRunning.value = drawnShops.value.map(() => true);
+      reelStopCount.value = 0;
       isSpinning.value = true;
       resultMessage.value = "リールを回しています…";
       slotStatus.value = "リールが回転中です";
@@ -354,6 +283,7 @@ createApp({
       for (let index = 0; index < drawnShops.value.length; index += 1) {
         if (!reducedMotion) await wait([760, 600, 600][index]);
         reelRunning.value[index] = false;
+        reelStopCount.value = index + 1;
       }
 
       isSpinning.value = false;
@@ -368,10 +298,11 @@ createApp({
 
       isSearching.value = true;
       errorMessage.value = "";
+      reelStopCount.value = 0;
       screen.value = "results";
       candidateShops.value = [];
       drawnShops.value = [];
-      resultMessage.value = "サンプルデータから候補を集めています…";
+      resultMessage.value = "バックエンドから候補を集めています…";
       slotStatus.value = "候補を集めています…";
 
       try {
@@ -429,12 +360,8 @@ createApp({
       budgets,
       candidateShops,
       cabinetDescription,
-      cabinetError,
-      cabinetHost,
-      cabinetReady,
       cuisines,
       canContinueFromLocation,
-      detailsVisible,
       drawnShops,
       errorMessage,
       genre,
@@ -451,10 +378,12 @@ createApp({
       rangeMeters,
       ranges,
       reelRunning,
+      reelStopCount,
       resultContext,
       resultCount,
       resultMessage,
       resultMessageVisible,
+      getReelCandidates,
       screen,
       selectedLocationLabel,
       selectedCuisines,

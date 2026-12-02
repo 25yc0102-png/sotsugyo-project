@@ -23,6 +23,7 @@ from .schemas import (
 MAX_PRESENT = 3
 
 FRONTEND_GENRES = {
+    "any": (None, "おまかせ"),
     "izakaya": ("G001", "居酒屋"),
     "ramen": ("G013", "ラーメン"),
     "cafe": ("G014", "カフェ"),
@@ -154,7 +155,7 @@ async def search_frontend_shops(
         lat,
         lng,
         FRONTEND_RANGES[req.range_meters],
-        [genre_code],
+        [genre_code] if genre_code else [],
         [],
     )
     shops: list[tuple[FrontendShop, int]] = []

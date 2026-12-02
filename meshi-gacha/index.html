@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#ece5d8">
+    <meta name="theme-color" content="#f7f8f4">
     <meta name="description" content="場所や予算、腹具合に合わせて、今日のお店をめしガチャで決めよう。">
     <title>めしガチャ</title>
     <link rel="icon" href="data:,">
@@ -21,7 +21,14 @@
   </head>
   <body>
     <div id="app">
-      <div class="page-shell">
+      <div
+        class="page-shell"
+        :class="{
+          'screen-shake-1': reelStopCount === 1,
+          'screen-shake-2': reelStopCount === 2,
+          'screen-shake-3': reelStopCount === 3
+        }"
+      >
         <header class="site-header">
           <a class="brand" href="./" aria-label="めしガチャ ホーム">めしガチャ</a>
         </header>
@@ -203,49 +210,98 @@
 
           <section v-else class="results-section" aria-labelledby="resultsTitle">
             <div class="results-heading">
-              <h1 id="resultsTitle">運命の3店 <span class="result-count">{{ resultCount }}</span></h1>
+              <h1 id="resultsTitle">本日の抽選結果 <span class="result-count">{{ resultCount }}</span></h1>
               <div class="results-actions">
                 <button class="back-button" type="button" @click="changeConditions">条件を変える</button>
               </div>
             </div>
 
-            <p class="result-context">{{ resultContext }}</p>
             <div class="slot-machine" :class="{ 'is-spinning': isSpinning }">
-              <div
-                ref="cabinetHost"
-                class="cabinet-stage"
-                role="group"
-                :aria-label="cabinetDescription"
-              >
-                <div v-if="!cabinetReady" class="cabinet-placeholder" aria-hidden="true">
-                  {{ cabinetError ? "3D筐体を表示できません" : "3D筐体を準備しています…" }}
+              <div class="slot-marquee">
+                <div class="slot-lights" aria-hidden="true">
+                  <i v-for="light in 18" :key="light"></i>
                 </div>
-                <p v-if="resultMessageVisible" class="cabinet-message" role="status">
-                  {{ errorMessage || resultMessage }}
-                </p>
+                <p class="slot-marquee-kicker">MESHI GACHA · JACKPOT</p>
+                <h2 class="slot-marquee-title">運命の<span>3店</span>を抽選！</h2>
+                <p class="result-context">{{ resultContext }}</p>
               </div>
-              <p v-if="cabinetError" class="cabinet-error" role="alert">{{ cabinetError }}</p>
+
+              <div class="cabinet-wrap">
+                <div
+                  class="cabinet-art-stage"
+                  :class="{ 'is-spinning': isSpinning, 'is-pulling': isPulling || isSpinning }"
+                  role="group"
+                  :aria-label="cabinetDescription"
+                >
+                  <div class="cabinet-body" aria-hidden="true">
+                    <div class="cabinet-top-cap"></div>
+                    <div class="cabinet-marquee-plate">
+                      <span>MESHI GACHA</span>
+                      <strong>めしガチャ</strong>
+                      <small>今日の一軒を、運命のリールで</small>
+                    </div>
+                    <div class="cabinet-reel-bezel"></div>
+                    <div class="cabinet-payline"></div>
+                    <div class="cabinet-lower-panel">
+                      <span>LUCKY DINING · JACKPOT</span>
+                      <i></i>
+                      <i></i>
+                      <i></i>
+                    </div>
+                    <div class="cabinet-base"></div>
+                    <span class="cabinet-screw cabinet-screw-top-left"></span>
+                    <span class="cabinet-screw cabinet-screw-top-right"></span>
+                    <span class="cabinet-screw cabinet-screw-bottom-left"></span>
+                    <span class="cabinet-screw cabinet-screw-bottom-right"></span>
+                  </div>
+                  <div
+                    v-for="(shop, index) in drawnShops"
+                    :key="`reel-${index}`"
+                    class="cabinet-reel-window"
+                    :class="[`cabinet-reel-window-${index + 1}`, reelRunning[index] ? 'is-running' : 'is-stopped']"
+                    :aria-label="reelRunning[index] ? `${index + 1}本目のリール回転中` : `${index + 1}本目: ${shop.name}`"
+                  >
+                    <div class="cabinet-reel-cylinder">
+                      <div
+                        v-for="(reelShop, faceIndex) in getReelCandidates(index)"
+                        :key="`${reelShop.id}-${faceIndex}`"
+                        class="cabinet-reel-face"
+                        :style="{ '--face-index': faceIndex }"
+                      >
+                        <strong class="cabinet-reel-glyph">{{ reelShop.glyph }}</strong>
+                        <span class="cabinet-reel-name">{{ reelShop.name }}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <p v-if="resultMessageVisible" class="cabinet-message" role="status">
+                    {{ errorMessage || resultMessage }}
+                  </p>
+                  <button
+                    class="cabinet-lever-control"
+                    :class="{
+                      'is-available': !isSearching && !isPulling && !isSpinning && candidateShops.length > 0,
+                      'is-pulling': isPulling
+                    }"
+                    type="button"
+                    :disabled="isSearching || isPulling || isSpinning || candidateShops.length === 0"
+                    :aria-label="isSpinning || isSearching ? '抽選中です' : 'もう一度回す'"
+                    @click="reroll"
+                  >
+                    <span class="cabinet-lever-knob" aria-hidden="true"></span>
+                    <span class="lever-control-caption">
+                      {{ isSpinning || isSearching ? "抽選中…" : "もう一度回す" }}
+                    </span>
+                  </button>
+                </div>
+              </div>
 
               <div class="machine-controls">
                 <p class="slot-status" role="status">{{ slotStatus }}</p>
-                <button
-                  class="lever-button"
-                  :class="{ 'is-pulling': isPulling }"
-                  type="button"
-                  :disabled="isSearching || isPulling || isSpinning || candidateShops.length === 0"
-                  :aria-label="drawnShops.length ? 'もう一度抽選する' : '抽選を開始する'"
-                  @click="reroll"
-                >
-                  <span class="lever-track" aria-hidden="true">
-                    <span class="lever-arm"><span class="lever-knob"></span></span>
-                  </span>
-                  <span class="lever-caption">{{ drawnShops.length ? "もう一度回す" : "抽選スタート" }}</span>
-                </button>
               </div>
             </div>
 
             <section
-              v-if="detailsVisible"
+              v-if="drawnShops.length > 0 && !isSpinning"
               class="shop-details-section"
               aria-labelledby="shopDetailsTitle"
             >
@@ -267,9 +323,9 @@
                     <div class="shop-details">
                       <div class="shop-detail-line"><span class="detail-symbol" aria-hidden="true">〒</span><span>{{ shop.address }}</span></div>
                       <div class="shop-detail-line"><span class="detail-symbol" aria-hidden="true">￥</span><span>{{ shop.budgetLabel }}</span></div>
-                      <div class="shop-detail-line"><span class="detail-symbol" aria-hidden="true">↗</span><span>{{ shop.distanceMeters }}m（{{ selectedLocationLabel }}から・サンプル）</span></div>
+                      <div class="shop-detail-line"><span class="detail-symbol" aria-hidden="true">↗</span><span>{{ shop.distanceMeters == null ? "距離情報なし" : shop.distanceMeters + "m（" + selectedLocationLabel + "から）" }}</span></div>
                     </div>
-                    <p class="shop-link sample-detail-note">店舗の詳細情報はバックエンド接続後に表示します</p>
+                    <a v-if="shop.url" class="shop-link" :href="shop.url" target="_blank" rel="noopener noreferrer">店舗の詳細を見る</a>
                   </div>
                 </article>
               </div>
@@ -284,4 +340,3 @@
     </div>
   </body>
 </html>
-
