@@ -1,10 +1,10 @@
 import asyncio
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
 
 from app import config
-from app.main import app, get_hotpepper
+from app.main import app, get_hotpepper, get_now
 from app.schemas import FrontendSearchRequest
 from app.search import search_frontend_shops
 
@@ -100,6 +100,10 @@ def test_frontend_search_endpoint_uses_fake_hotpepper(monkeypatch, tmp_path):
     monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{(tmp_path / 'test.db').as_posix()}")
     fake = FakeHotPepperClient([shop("sample", "2,500円", card="利用可")])
     app.dependency_overrides[get_hotpepper] = lambda: fake
+    # 店舗の営業時間（11:00～23:00）内に固定し、実行時刻で結果が変わらないようにする
+    app.dependency_overrides[get_now] = lambda: datetime(
+        2026, 10, 28, 19, 0, tzinfo=timezone(timedelta(hours=9))
+    )
 
     try:
         with TestClient(app) as client:
