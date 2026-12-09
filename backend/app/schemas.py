@@ -38,6 +38,7 @@ class FrontendSearchRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     genre: Literal["any", "izakaya", "ramen", "cafe"]
+    appetite: Appetite = Appetite.NORMAL
     budget: Literal["under3000", "3001to5000", "5001to7000", "any"]
     range_meters: Literal[500, 1000, 2000, 3000] = Field(alias="rangeMeters")
     moods: list[str] = Field(default_factory=list, max_length=2)
@@ -76,6 +77,8 @@ class FrontendShop(BaseModel):
     distance_meters: int | None = Field(serialization_alias="distanceMeters")
     cuisine: str | None
     mood: str | None
+    is_chain: bool = Field(default=False, serialization_alias="isChain")
+    appetite_match: bool = Field(default=False, serialization_alias="appetiteMatch")
     photo_url: str | None = Field(serialization_alias="photoUrl")
     url: str | None
     credit_card: str | None = Field(default=None, serialization_alias="creditCard")
@@ -122,22 +125,22 @@ class SelectionRequest(BaseModel):
     shop_id: str = Field(max_length=32)
 
 
-class ShopHistoryRequest(BaseModel):
-    shop_id: str = Field(alias="shopId", min_length=1, max_length=32)
-    shop_name: str = Field(alias="shopName", min_length=1, max_length=200)
-    genre_label: str = Field(alias="genreLabel", min_length=1, max_length=64)
-
-
-class ShopHistoryItem(BaseModel):
-    model_config = ConfigDict(populate_by_name=True)
-
-    id: str
-    shop_id: str = Field(serialization_alias="shopId")
-    shop_name: str = Field(serialization_alias="shopName")
-    genre_label: str = Field(serialization_alias="genreLabel")
-    selected_at: datetime = Field(serialization_alias="selectedAt")
-
-
 class Genre(BaseModel):
     code: str
     name: str
+
+
+class HistoryCreateRequest(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    shop_id: str = Field(alias="shopId", max_length=32)
+    shop_name: str = Field(alias="shopName", max_length=200)
+    genre_label: str | None = Field(default=None, alias="genreLabel", max_length=100)
+
+
+class HistoryEntryResponse(BaseModel):
+    id: str
+    shop_id: str = Field(serialization_alias="shopId")
+    shop_name: str = Field(serialization_alias="shopName")
+    genre_label: str | None = Field(serialization_alias="genreLabel")
+    selected_at: datetime = Field(serialization_alias="selectedAt")

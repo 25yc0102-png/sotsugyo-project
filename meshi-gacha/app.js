@@ -80,6 +80,7 @@ async function searchShops(criteria) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       genre: criteria.genre,
+      appetite: criteria.appetite,
       budget: budgetMap[criteria.budget],
       rangeMeters: criteria.rangeMeters,
       moods: criteria.moods,
@@ -278,7 +279,7 @@ createApp({
           && typeof item.id === "string"
           && typeof item.shopId === "string"
           && typeof item.shopName === "string"
-          && typeof item.genreLabel === "string"
+          && (typeof item.genreLabel === "string" || item.genreLabel === null)
           && typeof item.selectedAt === "string"
           && Number.isFinite(Date.parse(item.selectedAt))
         ));
@@ -523,12 +524,14 @@ createApp({
     }
 
     function shuffle(items) {
-      const shuffled = [...items];
-      for (let index = shuffled.length - 1; index > 0; index -= 1) {
-        const swapIndex = Math.floor(Math.random() * (index + 1));
-        [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
-      }
-      return shuffled;
+      // チェーン店は重みを下げ、腹具合に合う店は重みを上げて抽選する（除外はしない）。
+      return [...items]
+        .map((shop) => ({
+          shop,
+          key: Math.random() ** (1 / ((shop.isChain ? 0.25 : 1) * (shop.appetiteMatch ? 2 : 1))),
+        }))
+        .sort((a, b) => b.key - a.key)
+        .map(({ shop }) => shop);
     }
 
     async function revealDraw() {

@@ -126,7 +126,7 @@ Vue画面の「ここに決めた」ボタンは、次の形式で `/api/history
 ]
 ```
 
-履歴用CookieはAPIが自動で発行・送信します。フロントエンドでCookieを読み書きする必要はありません。CookieはHttpOnly・SameSite=Laxで1年間有効です。
+履歴用の`meshi_user_id` CookieはAPIが自動で発行・送信します。フロントエンドでCookieを読み書きする必要はありません。CookieはHttpOnly・SameSite=Laxで1年間有効です。
 
 ## データベース（検索ログ・店舗履歴）
 
@@ -145,7 +145,7 @@ Vue画面の「ここに決めた」ボタンは、次の形式で `/api/history
 
 ログの記録に失敗しても検索結果は返します（`log_id` は `null`）。
 
-「ここに決めた」店舗は `shop_decision_history` テーブルにCookie単位で保存します。起動時にテーブルを自動で作成します。
+「ここに決めた」店舗は `history_entries` テーブルにCookie単位で保存します。起動時にテーブルを自動で作成します。
 
 接続先は次の順で決まります。
 

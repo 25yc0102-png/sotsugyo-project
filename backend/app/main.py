@@ -1,9 +1,7 @@
 """めしガチャ APIサーバー。"""
 
-import hashlib
 import logging
-import re
-import secrets
+import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -19,26 +17,23 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from .conditions import GENRES
 from .config import get_allowed_origins, get_api_key
-from .db import ShopDecisionHistory, SearchLog, create_engine, create_tables, get_database_url
+from .db import HistoryEntry, SearchLog, create_engine, create_tables, get_database_url
 from .geocode import GeocodeError, geocode
 from .hotpepper import HotPepperClient, HotPepperError
 from .schemas import (
     FrontendSearchRequest,
     FrontendSearchResponse,
+    HistoryCreateRequest,
+    HistoryEntryResponse,
     Genre,
     SearchRequest,
     SearchResponse,
     SelectionRequest,
-    ShopHistoryItem,
-    ShopHistoryRequest,
 )
 from .search import search_frontend_shops, search_shops
 
 JST = timezone(timedelta(hours=9))
 logger = logging.getLogger(__name__)
-HISTORY_COOKIE_NAME = "meshi_gacha_history"
-HISTORY_COOKIE_MAX_AGE = 60 * 60 * 24 * 365
-HISTORY_COOKIE_PATTERN = re.compile(r"[A-Za-z0-9_-]{43}\Z")
 
 
 @asynccontextmanager
@@ -185,60 +180,44 @@ async def select_shop(
     await session.commit()
 
 
-def get_history_session_hash(request: Request, response: Response) -> str:
-    token = request.cookies.get(HISTORY_COOKIE_NAME)
-    if token is None or HISTORY_COOKIE_PATTERN.fullmatch(token) is None:
-        token = secrets.token_urlsafe(32)
+USER_COOKIE = "meshi_user_id"
+
+
+def get_user_id(request: Request, response: Response) -> str:
+    """Cookieの利用者IDを返す。なければ発行してCookieに保存する。"""
+    user_id = request.cookies.get(USER_COOKIE, "")
+    try:
+        uuid.UUID(user_id)
+    except ValueError:
+        user_id = str(uuid.uuid4())
         response.set_cookie(
-            key=HISTORY_COOKIE_NAME,
-            value=token,
-            max_age=HISTORY_COOKIE_MAX_AGE,
+            USER_COOKIE,
+            user_id,
+            max_age=60 * 60 * 24 * 365,
             path="/",
-            secure=request.url.scheme == "https",
             httponly=True,
+            secure=request.url.scheme == "https"
+            or request.headers.get("x-forwarded-proto") == "https",
             samesite="lax",
         )
-    return hashlib.sha256(token.encode("ascii")).hexdigest()
+    return user_id
 
 
-@app.post("/api/history", status_code=204)
-async def add_shop_history(
-    body: ShopHistoryRequest,
+@app.get("/api/history", response_model=list[HistoryEntryResponse])
+async def list_history(
     request: Request,
     response: Response,
     session: AsyncSession = Depends(get_session),
-    now: datetime = Depends(get_now),
-) -> None:
-    session_hash = get_history_session_hash(request, response)
-    session.add(
-        ShopDecisionHistory(
-            session_hash=session_hash,
-            shop_id=body.shop_id,
-            shop_name=body.shop_name,
-            genre_label=body.genre_label,
-            selected_at=now.astimezone(timezone.utc),
-        )
+) -> list[HistoryEntryResponse]:
+    user_id = get_user_id(request, response)
+    rows = await session.scalars(
+        select(HistoryEntry)
+        .where(HistoryEntry.user_id == user_id)
+        .order_by(HistoryEntry.selected_at.desc())
+        .limit(20)
     )
-    await session.commit()
-
-
-@app.get("/api/history", response_model=list[ShopHistoryItem])
-async def get_shop_history(
-    request: Request,
-    response: Response,
-    session: AsyncSession = Depends(get_session),
-) -> list[ShopHistoryItem]:
-    session_hash = get_history_session_hash(request, response)
-    rows = (
-        await session.scalars(
-            select(ShopDecisionHistory)
-            .where(ShopDecisionHistory.session_hash == session_hash)
-            .order_by(ShopDecisionHistory.selected_at.desc(), ShopDecisionHistory.sequence.desc())
-            .limit(20)
-        )
-    ).all()
     return [
-        ShopHistoryItem(
+        HistoryEntryResponse(
             id=row.id,
             shop_id=row.shop_id,
             shop_name=row.shop_name,
@@ -251,6 +230,36 @@ async def get_shop_history(
         )
         for row in rows
     ]
+
+
+@app.post("/api/history", response_model=HistoryEntryResponse, status_code=201)
+async def create_history(
+    body: HistoryCreateRequest,
+    request: Request,
+    response: Response,
+    session: AsyncSession = Depends(get_session),
+) -> HistoryEntryResponse:
+    user_id = get_user_id(request, response)
+    entry = HistoryEntry(
+        user_id=user_id,
+        shop_id=body.shop_id,
+        shop_name=body.shop_name,
+        genre_label=body.genre_label,
+    )
+    session.add(entry)
+    await session.commit()
+    await session.refresh(entry)
+    return HistoryEntryResponse(
+        id=entry.id,
+        shop_id=entry.shop_id,
+        shop_name=entry.shop_name,
+        genre_label=entry.genre_label,
+        selected_at=(
+            entry.selected_at
+            if entry.selected_at.tzinfo is not None
+            else entry.selected_at.replace(tzinfo=timezone.utc)
+        ),
+    )
 
 
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "meshi-gacha"

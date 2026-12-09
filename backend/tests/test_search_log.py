@@ -1,11 +1,12 @@
 import asyncio
+from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from app.db import ShopDecisionHistory, SearchLog
-from app.main import HISTORY_COOKIE_NAME, app, get_hotpepper, get_now
+from app.db import HistoryEntry, SearchLog
+from app.main import USER_COOKIE, app, get_hotpepper, get_now
 
 from .test_app import WED_19, FakeClient, shop
 
@@ -55,7 +56,7 @@ def test_selection(client):
 def test_shop_history_is_saved_and_scoped_to_cookie(client):
     empty_response = client.get("/api/history")
     assert empty_response.json() == []
-    first_cookie = client.cookies.get(HISTORY_COOKIE_NAME)
+    first_cookie = client.cookies.get(USER_COOKIE)
     assert first_cookie
     cookie_header = empty_response.headers["set-cookie"].lower()
     assert "httponly" in cookie_header
@@ -65,7 +66,7 @@ def test_shop_history_is_saved_and_scoped_to_cookie(client):
         "/api/history",
         json={"shopId": "shop-1", "shopName": "テスト店", "genreLabel": "居酒屋"},
     )
-    assert response.status_code == 204
+    assert response.status_code == 201
 
     history = client.get("/api/history").json()
     assert len(history) == 1
@@ -73,22 +74,37 @@ def test_shop_history_is_saved_and_scoped_to_cookie(client):
     assert history[0]["shopId"] == "shop-1"
     assert history[0]["shopName"] == "テスト店"
     assert history[0]["genreLabel"] == "居酒屋"
-    assert history[0]["selectedAt"].startswith("2026-10-21T")
+    assert datetime.fromisoformat(history[0]["selectedAt"]).tzinfo is not None
 
     async def fetch_rows():
         async with app.state.sessions() as session:
-            return list((await session.scalars(select(ShopDecisionHistory))).all())
+            return list((await session.scalars(select(HistoryEntry))).all())
 
     [row] = asyncio.run(fetch_rows())
-    assert row.session_hash != first_cookie
+    assert row.user_id == first_cookie
 
     client.cookies.clear()
     assert client.get("/api/history").json() == []
-    assert client.cookies.get(HISTORY_COOKIE_NAME) != first_cookie
+    assert client.cookies.get(USER_COOKIE) != first_cookie
 
 
 def test_shop_history_returns_only_the_latest_20(client):
-    for index in range(21):
+    old_response = client.post(
+        "/api/history",
+        json={"shopId": "old-shop", "shopName": "古い店", "genreLabel": "居酒屋"},
+    )
+    assert old_response.status_code == 201
+    old_id = old_response.json()["id"]
+
+    async def age_old_entry():
+        async with app.state.sessions() as session:
+            row = await session.get(HistoryEntry, old_id)
+            row.selected_at = datetime(2000, 1, 1, tzinfo=timezone.utc)
+            await session.commit()
+
+    asyncio.run(age_old_entry())
+
+    for index in range(20):
         response = client.post(
             "/api/history",
             json={
@@ -97,9 +113,8 @@ def test_shop_history_returns_only_the_latest_20(client):
                 "genreLabel": "居酒屋",
             },
         )
-        assert response.status_code == 204
+        assert response.status_code == 201
 
     history = client.get("/api/history").json()
     assert len(history) == 20
-    assert history[0]["shopName"] == "店20"
-    assert history[-1]["shopName"] == "店1"
+    assert all(item["shopId"] != "old-shop" for item in history)

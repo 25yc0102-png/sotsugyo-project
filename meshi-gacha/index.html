@@ -504,7 +504,7 @@
           <li v-for="item in decisionHistory" :key="item.id">
             <div class="shop-history-item-main">
               <strong>{{ item.shopName }}</strong>
-              <span>{{ item.genreLabel }}</span>
+              <span>{{ item.genreLabel || "ジャンル未設定" }}</span>
             </div>
             <time :datetime="item.selectedAt">{{ formatHistoryDate(item.selectedAt) }}</time>
           </li>
