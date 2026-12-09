@@ -185,19 +185,6 @@ createApp({
       return `めしガチャのスロットマシン。${results.join("、")}`;
     });
 
-    function getShopSymbol(shop) {
-      if (shop.genreId === "ramen") return "麺";
-      if (shop.genreId === "cafe") return "珈";
-      const cuisineSymbols = {
-        chinese: "餃",
-        yakitori: "串",
-        seafood: "魚",
-        kushikatsu: "揚",
-        washoku: "肴",
-      };
-      return cuisineSymbols[shop.cuisine] ?? "酒";
-    }
-
     function handleShopPhotoError(shopId) {
       failedShopPhotos.value = { ...failedShopPhotos.value, [shopId]: true };
     }
@@ -209,7 +196,7 @@ createApp({
       const reelShops = [winner, ...candidates];
       return Array.from({ length: 5 }, (_, position) => {
         const shop = reelShops[position % reelShops.length];
-        return { ...shop, glyph: getShopSymbol(shop) };
+        return shop;
       });
     }
 

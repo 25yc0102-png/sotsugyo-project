@@ -2218,7 +2218,7 @@ h1 span {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   gap: 2px;
   overflow: hidden;
   border: 1px solid #d5a548;
@@ -2232,22 +2232,13 @@ h1 span {
   transform-style: preserve-3d;
 }
 
-.cabinet-reel-glyph {
-  color: #b52e28;
-  font-family: var(--font-display);
-  font-size: clamp(20px, 5vw, 34px);
-  font-weight: 900;
-  line-height: 1;
-  text-shadow: 0 1px 0 #fff6cf, 0 2px 2px #29120f66;
-}
-
 .cabinet-reel-name {
   width: 100%;
   overflow: hidden;
   color: #2a1714;
-  font-size: clamp(7px, 1.5vw, 10px);
+  font-size: clamp(10px, 2.4vw, 15px);
   font-weight: 900;
-  line-height: 1.2;
+  line-height: 1.25;
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2758,25 +2749,15 @@ h1 span {
   height: 100%;
   border-radius: 2px;
   object-fit: cover;
-  opacity: 0.74;
-  filter: saturate(0.75) sepia(0.12);
 }
 
-.cabinet-reel-glyph,
 .cabinet-reel-name {
   position: relative;
   z-index: 2;
   padding: 2px 4px;
   border-radius: 3px;
-  background: #fff8e9df;
+  background: #fff8e9e6;
   box-shadow: 0 1px 3px #24100f88;
-}
-
-.cabinet-reel-glyph {
-  text-shadow: 0 1px 0 #fff6cf, 0 2px 2px #29120f66;
-}
-
-.cabinet-reel-name {
   color: #201411;
 }
 
