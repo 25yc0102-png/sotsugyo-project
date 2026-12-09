@@ -253,12 +253,14 @@ createApp({
     }
 
     function shuffle(items) {
-      const shuffled = [...items];
-      for (let index = shuffled.length - 1; index > 0; index -= 1) {
-        const swapIndex = Math.floor(Math.random() * (index + 1));
-        [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
-      }
-      return shuffled;
+      // チェーン店は重みを下げて、結果に出にくくする（除外はしない）。
+      return [...items]
+        .map((shop) => ({
+          shop,
+          key: Math.random() ** (1 / (shop.isChain ? 0.25 : 1)),
+        }))
+        .sort((a, b) => b.key - a.key)
+        .map(({ shop }) => shop);
     }
 
     async function revealDraw() {

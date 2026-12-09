@@ -75,6 +75,7 @@ class FrontendShop(BaseModel):
     distance_meters: int | None = Field(serialization_alias="distanceMeters")
     cuisine: str | None
     mood: str | None
+    is_chain: bool = Field(default=False, serialization_alias="isChain")
     photo_url: str | None = Field(serialization_alias="photoUrl")
     url: str | None
     map_url: str = Field(serialization_alias="mapUrl")
