@@ -225,7 +225,7 @@ async def list_history(
             selected_at=(
                 row.selected_at
                 if row.selected_at.tzinfo is not None
-                else row.selected_at.replace(tzinfo=timezone.utc)
+                else row.selected_at.replace(tzinfo=JST)
             ),
         )
         for row in rows
@@ -257,7 +257,7 @@ async def create_history(
         selected_at=(
             entry.selected_at
             if entry.selected_at.tzinfo is not None
-            else entry.selected_at.replace(tzinfo=timezone.utc)
+            else entry.selected_at.replace(tzinfo=JST)
         ),
     )
 

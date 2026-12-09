@@ -10,7 +10,7 @@
 import json
 import os
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from sqlalchemy import JSON, Boolean, DateTime, Integer, String
@@ -92,6 +92,9 @@ async def create_tables(engine: AsyncEngine) -> None:
         await conn.run_sync(Base.metadata.create_all)
 
 
+JST = timezone(timedelta(hours=9))
+
+
 class HistoryEntry(Base):
     """Cookieで識別する利用者が選んだ店舗の履歴。"""
 
@@ -102,6 +105,7 @@ class HistoryEntry(Base):
     shop_id: Mapped[str] = mapped_column(String(32))
     shop_name: Mapped[str] = mapped_column(String(200))
     genre_label: Mapped[str | None] = mapped_column(String(100))
+    # 時刻は日本時間（JST）で保存する
     selected_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), index=True
+        DateTime(timezone=True), default=lambda: datetime.now(JST), index=True
     )
