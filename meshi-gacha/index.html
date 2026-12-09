@@ -342,9 +342,6 @@
                       <div class="shop-detail-line"><span class="detail-symbol" aria-hidden="true">￥</span><span>{{ shop.budgetLabel }}</span></div>
                       <div class="shop-detail-line"><span class="detail-symbol" aria-hidden="true">↗</span><span>{{ shop.distanceMeters == null ? "距離情報なし" : shop.distanceMeters + "m（" + selectedLocationLabel + "から）" }}</span></div>
                     </div>
-                    <button class="choose-shop-button" type="button" :disabled="chosenShopId === shop.id" @click="chooseShop(shop)">
-                      {{ chosenShopId === shop.id ? "履歴に保存しました" : "ここにする" }}
-                    </button>
                     <a v-if="shop.url" class="shop-link" :href="shop.url" target="_blank" rel="noopener noreferrer">店舗の詳細を見る</a>
                   </div>
                 </article>
@@ -352,17 +349,6 @@
             </section>
           </section>
         </main>
-
-        <section v-if="history.length > 0" class="history-section" aria-labelledby="historyTitle">
-          <h2 id="historyTitle">選んだお店の履歴</h2>
-          <ul class="history-list">
-            <li v-for="entry in history" :key="entry.id" class="history-item">
-              <span class="history-shop-name">{{ entry.shopName }}</span>
-              <span v-if="entry.genreLabel" class="history-genre">{{ entry.genreLabel }}</span>
-              <time class="history-date">{{ formatHistoryDate(entry.selectedAt) }}</time>
-            </li>
-          </ul>
-        </section>
 
         <footer class="site-footer">
           <p>めしガチャ</p>

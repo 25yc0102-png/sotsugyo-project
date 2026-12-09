@@ -114,8 +114,6 @@ createApp({
     const selectedMoods = ref([]);
     const selectedCuisines = ref([]);
     const candidateShops = ref([]);
-    const history = ref([]);
-    const chosenShopId = ref(null);
     const drawnShops = ref([]);
     const failedShopPhotos = ref({});
     const reelRunning = ref([false, false, false]);
@@ -341,37 +339,6 @@ createApp({
       await revealDraw();
     }
 
-    async function loadHistory() {
-      try {
-        const response = await fetch("/api/history");
-        if (response.ok) history.value = await response.json();
-      } catch {
-        history.value = [];
-      }
-    }
-
-    async function chooseShop(shop) {
-      chosenShopId.value = shop.id;
-      try {
-        const response = await fetch("/api/history", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ shopId: shop.id, shopName: shop.name, genreLabel: shop.genreLabel }),
-        });
-        if (response.ok) await loadHistory();
-      } catch {
-        // 履歴保存に失敗しても画面の操作は続ける
-      }
-    }
-
-    function formatHistoryDate(value) {
-      return new Date(value).toLocaleString("ja-JP", {
-        month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit",
-      });
-    }
-
-    loadHistory();
-
     function goBack() {
       step.value = Math.max(1, step.value - 1);
     }
@@ -387,10 +354,6 @@ createApp({
       appetites,
       budgets,
       candidateShops,
-      chooseShop,
-      chosenShopId,
-      formatHistoryDate,
-      history,
       cabinetDescription,
       cuisines,
       canContinueFromLocation,
