@@ -137,6 +137,7 @@ def _to_frontend_shop(
             mood=mood,
             photo_url=photo_pc.get("l"),
             url=(raw.get("urls") or {}).get("pc"),
+            credit_card=raw.get("card") or None,
             map_url="https://www.google.com/maps/search/?api=1&query=" + quote(address),
         ),
         score,

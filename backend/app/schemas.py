@@ -77,6 +77,7 @@ class FrontendShop(BaseModel):
     mood: str | None
     photo_url: str | None = Field(serialization_alias="photoUrl")
     url: str | None
+    credit_card: str | None = Field(default=None, serialization_alias="creditCard")
     map_url: str = Field(serialization_alias="mapUrl")
 
 

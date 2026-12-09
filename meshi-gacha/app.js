@@ -1,4 +1,4 @@
-const { createApp, computed, ref } = Vue;
+const { createApp, computed, nextTick, onBeforeUnmount, onMounted, ref, watch } = Vue;
 
 const genres = [
   { id: "any", label: "おまかせ" },
@@ -114,6 +114,12 @@ createApp({
     const selectedCuisines = ref([]);
     const candidateShops = ref([]);
     const drawnShops = ref([]);
+    const selectedShop = ref(null);
+    const shopDetailDialogElement = ref(null);
+    const shopDetailCloseButton = ref(null);
+    const hasPulledLeverOnce = ref(false);
+    const leverControlElement = ref(null);
+    const leverSpotlightStyle = ref({});
     const failedShopPhotos = ref({});
     const reelRunning = ref([false, false, false]);
     const reelStopCount = ref(0);
@@ -167,13 +173,141 @@ createApp({
       }
       return null;
     });
+    const shopDirectionsUrl = computed(() => {
+      const shop = selectedShop.value;
+      const origin = searchLocation.value;
+      if (!shop || !origin) return "";
+
+      const originQuery = origin.kind === "current"
+        ? `${origin.latitude},${origin.longitude}`
+        : origin.query;
+      const destinationQuery = [shop.name, shop.address].filter(Boolean).join(" ");
+      const params = new URLSearchParams({
+        api: "1",
+        origin: originQuery,
+        destination: destinationQuery,
+      });
+      return `https://www.google.com/maps/dir/?${params.toString()}`;
+    });
     const resultContext = computed(
       () => `${selectedLocationLabel.value}・${selectedBudgetLabel.value}・${selectedAppetiteLabel.value}・${selectedGenreLabel.value}・${selectedRangeLabel.value}`,
     );
-    const resultCount = computed(() => String(drawnShops.value.length));
-    const resultMessageVisible = computed(() => drawnShops.value.length === 0);
+    const reelDisplayShops = computed(() => (
+      drawnShops.value.length > 0 ? drawnShops.value : candidateShops.value.slice(0, 3)
+    ));
+    const firstDrawPromptVisible = computed(() => (
+      screen.value === "results"
+      && !isSearching.value
+      && candidateShops.value.length > 0
+      && !hasPulledLeverOnce.value
+    ));
+    let shopDetailsTrigger = null;
+    let previousBodyOverflow = "";
+    async function openShopDetails(shop, event) {
+      if (isSpinning.value || !drawnShops.value.some((result) => result.id === shop.id)) return;
+      shopDetailsTrigger = event.currentTarget;
+      previousBodyOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      selectedShop.value = shop;
+      await nextTick();
+      shopDetailCloseButton.value?.focus();
+    }
+
+    function closeShopDetails() {
+      if (!selectedShop.value) return;
+      selectedShop.value = null;
+      document.body.style.overflow = previousBodyOverflow;
+      const trigger = shopDetailsTrigger;
+      shopDetailsTrigger = null;
+      nextTick(() => {
+        if (trigger?.isConnected) trigger.focus();
+      });
+    }
+
+    function handleShopDetailKeydown(event) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeShopDetails();
+        return;
+      }
+      if (event.key !== "Tab" || !shopDetailDialogElement.value) return;
+
+      const focusable = [...shopDetailDialogElement.value.querySelectorAll("button:not(:disabled), a[href]")];
+      if (focusable.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    let spotlightRefreshTimer = null;
+    function updateLeverSpotlight() {
+      if (!firstDrawPromptVisible.value || !leverControlElement.value) return;
+      const bounds = leverControlElement.value.getBoundingClientRect();
+      leverSpotlightStyle.value = {
+        "--lever-x": `${bounds.left + bounds.width / 2}px`,
+        "--lever-y": `${bounds.top + bounds.width * 0.34}px`,
+      };
+    }
+
+    watch(firstDrawPromptVisible, async (isVisible) => {
+      if (spotlightRefreshTimer !== null) {
+        window.clearTimeout(spotlightRefreshTimer);
+        spotlightRefreshTimer = null;
+      }
+      if (!isVisible) return;
+      await nextTick();
+      updateLeverSpotlight();
+      spotlightRefreshTimer = window.setTimeout(() => {
+        updateLeverSpotlight();
+        spotlightRefreshTimer = null;
+      }, 500);
+    });
+
+    onMounted(() => {
+      window.addEventListener("resize", updateLeverSpotlight);
+      window.addEventListener("scroll", updateLeverSpotlight, true);
+    });
+
+    onBeforeUnmount(() => {
+      window.removeEventListener("resize", updateLeverSpotlight);
+      window.removeEventListener("scroll", updateLeverSpotlight, true);
+      if (spotlightRefreshTimer !== null) window.clearTimeout(spotlightRefreshTimer);
+      if (selectedShop.value) document.body.style.overflow = previousBodyOverflow;
+    });
+    const resultHeading = computed(() => (
+      drawnShops.value.length > 0 || candidateShops.value.length === 0
+        ? "本日の抽選結果"
+        : "抽選候補"
+    ));
+    const leverActionLabel = computed(() => {
+      if (isSpinning.value || isSearching.value || isPulling.value) return "抽選中です";
+      return drawnShops.value.length > 0 ? "もう一度回す" : "レバーを引いて抽選開始";
+    });
+    const leverControlCaption = computed(() => {
+      if (isSpinning.value || isSearching.value || isPulling.value) return "抽選中…";
+      if (firstDrawPromptVisible.value) return "レバーを引く";
+      return drawnShops.value.length > 0 ? "もう一度回す" : "レバーを引く";
+    });
+    const resultCount = computed(
+      () => String(drawnShops.value.length || candidateShops.value.length),
+    );
+    const resultMessageVisible = computed(
+      () => drawnShops.value.length === 0 && candidateShops.value.length === 0,
+    );
     const cabinetDescription = computed(() => {
       if (drawnShops.value.length === 0) {
+        if (candidateShops.value.length > 0) {
+          return `めしガチャのスロットマシン。${candidateShops.value.length}店の候補があります。レバーを引いて抽選できます。`;
+        }
         return `めしガチャのスロットマシン。${slotStatus.value}`;
       }
 
@@ -191,7 +325,12 @@ createApp({
 
     function getReelCandidates(index) {
       const winner = drawnShops.value[index];
-      if (!winner) return [];
+      if (!winner) {
+        if (candidateShops.value.length === 0) return [];
+        return Array.from({ length: 5 }, (_, position) => (
+          candidateShops.value[position % candidateShops.value.length]
+        ));
+      }
       const candidates = candidateShops.value.filter((shop) => shop.id !== winner.id);
       const reelShops = [winner, ...candidates];
       return Array.from({ length: 5 }, (_, position) => {
@@ -281,7 +420,7 @@ createApp({
       isSpinning.value = false;
       reelRunning.value = [false, false, false];
       slotStatus.value = drawnShops.value.length === 3
-        ? "抽選結果がそろいました"
+        ? "店名を選ぶと詳細を確認できます"
         : `条件に合う候補は${drawnShops.value.length}店でした。範囲を広げてみてください`;
     }
 
@@ -314,7 +453,8 @@ createApp({
           return;
         }
 
-        await revealDraw();
+        resultMessage.value = "";
+        slotStatus.value = `${candidateShops.value.length}店の候補が見つかりました。レバーを引いて抽選してください`;
       } catch (error) {
         errorMessage.value = error instanceof Error
           ? error.message
@@ -329,6 +469,7 @@ createApp({
     async function reroll() {
       if (isSearching.value || isPulling.value || isSpinning.value || candidateShops.value.length === 0) return;
 
+      hasPulledLeverOnce.value = true;
       isPulling.value = true;
       slotStatus.value = "ガコン！ レバー作動、リール回転中！";
       if (!reducedMotion) await wait(440);
@@ -341,6 +482,7 @@ createApp({
     }
 
     function changeConditions() {
+      closeShopDetails();
       step.value = 1;
       screen.value = "questions";
       errorMessage.value = "";
@@ -357,10 +499,15 @@ createApp({
       drawnShops,
       errorMessage,
       failedShopPhotos,
+      firstDrawPromptVisible,
       genre,
       genres,
       isIzakaya,
       isLocating,
+      leverControlElement,
+      leverActionLabel,
+      leverControlCaption,
+      leverSpotlightStyle,
       isPulling,
       isSearching,
       isSpinning,
@@ -374,10 +521,19 @@ createApp({
       reelStopCount,
       resultContext,
       resultCount,
+      resultHeading,
       resultMessage,
       resultMessageVisible,
+      selectedShop,
+      shopDetailDialogElement,
+      shopDetailCloseButton,
+      shopDirectionsUrl,
       getReelCandidates,
       handleShopPhotoError,
+      openShopDetails,
+      closeShopDetails,
+      handleShopDetailKeydown,
+      reelDisplayShops,
       screen,
       selectedLocationLabel,
       selectedCuisines,

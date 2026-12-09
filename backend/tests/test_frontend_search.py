@@ -19,7 +19,7 @@ class FakeHotPepperClient:
         return self.shops
 
 
-def shop(shop_id, average, catch="", lat=35.681236, lng=139.767125):
+def shop(shop_id, average, catch="", lat=35.681236, lng=139.767125, card=None):
     return {
         "id": shop_id,
         "name": shop_id,
@@ -32,6 +32,7 @@ def shop(shop_id, average, catch="", lat=35.681236, lng=139.767125):
         "lat": lat,
         "lng": lng,
         "station_name": "東京駅",
+        "card": card,
         "photo": {"pc": {"l": "https://example.test/shop.jpg"}},
         "urls": {"pc": "https://example.test/shop"},
     }
@@ -53,7 +54,7 @@ def request_body(**overrides):
 def test_frontend_search_filters_and_maps_shops():
     client = FakeHotPepperClient(
         [
-            shop("matched", "2,500円", "落ち着いた個室の焼き鳥店"),
+            shop("matched", "2,500円", "落ち着いた個室の焼き鳥店", card="利用可"),
             shop("over-budget", "4,000円"),
             shop("unknown-budget", ""),
         ]
@@ -76,7 +77,10 @@ def test_frontend_search_filters_and_maps_shops():
     assert response.shops[0].distance_meters == 0
     assert response.shops[0].mood == "calm"
     assert response.shops[0].cuisine == "yakitori"
+    assert response.shops[0].credit_card == "利用可"
+    assert response.shops[1].credit_card is None
     assert response.model_dump(by_alias=True)["shops"][0]["distanceMeters"] == 0
+    assert response.model_dump(by_alias=True)["shops"][0]["creditCard"] == "利用可"
 
 
 def test_frontend_search_endpoint_returns_503_without_api_key(monkeypatch, tmp_path):
@@ -94,7 +98,7 @@ def test_frontend_search_endpoint_returns_503_without_api_key(monkeypatch, tmp_p
 def test_frontend_search_endpoint_uses_fake_hotpepper(monkeypatch, tmp_path):
     monkeypatch.setenv("HOTPEPPER_API_KEY", "test-key")
     monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{(tmp_path / 'test.db').as_posix()}")
-    fake = FakeHotPepperClient([shop("sample", "2,500円")])
+    fake = FakeHotPepperClient([shop("sample", "2,500円", card="利用可")])
     app.dependency_overrides[get_hotpepper] = lambda: fake
 
     try:
@@ -104,6 +108,8 @@ def test_frontend_search_endpoint_uses_fake_hotpepper(monkeypatch, tmp_path):
             data = response.json()
             assert data["shops"][0]["id"] == "sample"
             assert data["shops"][0]["genreId"] == "izakaya"
+            assert data["shops"][0]["creditCard"] == "利用可"
+            assert data["shops"][0]["url"] == "https://example.test/shop"
             assert data["shops"][0]["mapUrl"].startswith("https://www.google.com/maps/")
     finally:
         app.dependency_overrides.clear()

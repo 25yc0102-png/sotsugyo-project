@@ -23,13 +23,15 @@
     <div id="app">
       <div
         class="page-shell"
+        :inert="selectedShop !== null"
         :class="{
           'screen-shake-1': reelStopCount === 1,
           'screen-shake-2': reelStopCount === 2,
-          'screen-shake-3': reelStopCount === 3
+          'screen-shake-3': reelStopCount === 3,
+          'screen-shake-intro': firstDrawPromptVisible
         }"
       >
-        <header class="site-header">
+        <header class="site-header" :inert="firstDrawPromptVisible">
           <a class="brand" href="./" aria-label="めしガチャ ホーム">めしガチャ</a>
         </header>
 
@@ -210,8 +212,8 @@
 
           <section v-else class="results-section" aria-labelledby="resultsTitle">
             <div class="results-heading">
-              <h1 id="resultsTitle">本日の抽選結果 <span class="result-count">{{ resultCount }}</span></h1>
-              <div class="results-actions">
+              <h1 id="resultsTitle">{{ resultHeading }} <span class="result-count">{{ resultCount }}</span></h1>
+              <div class="results-actions" :inert="firstDrawPromptVisible">
                 <button class="back-button" type="button" @click="changeConditions">条件を変える</button>
               </div>
             </div>
@@ -254,12 +256,24 @@
                     <span class="cabinet-screw cabinet-screw-bottom-left"></span>
                     <span class="cabinet-screw cabinet-screw-bottom-right"></span>
                   </div>
-                  <div
-                    v-for="(shop, index) in drawnShops"
+                  <button
+                    v-for="(shop, index) in reelDisplayShops"
                     :key="`reel-${index}`"
                     class="cabinet-reel-window"
-                    :class="[`cabinet-reel-window-${index + 1}`, reelRunning[index] ? 'is-running' : 'is-stopped']"
-                    :aria-label="reelRunning[index] ? `${index + 1}本目のリール回転中` : `${index + 1}本目: ${shop.name}`"
+                    :class="[
+                      `cabinet-reel-window-${index + 1}`,
+                      reelRunning[index] ? 'is-running' : 'is-stopped',
+                      drawnShops.length > 0 && !isSpinning ? 'is-selectable' : ''
+                    ]"
+                    type="button"
+                    :disabled="drawnShops.length === 0 || isSpinning"
+                    :aria-label="reelRunning[index]
+                      ? `${index + 1}本目のリール回転中`
+                      : `${index + 1}本目${drawnShops.length > 0 ? 'の抽選結果' : 'の候補'}: ${shop.name}${drawnShops.length > 0 ? '。詳細を表示' : ''}`"
+                    :aria-haspopup="drawnShops.length > 0 ? 'dialog' : null"
+                    :aria-expanded="selectedShop !== null && selectedShop.id === shop.id"
+                    :aria-controls="selectedShop !== null && selectedShop.id === shop.id ? 'shopDetailDialog' : null"
+                    @click="openShopDetails(shop, $event)"
                   >
                     <div class="cabinet-reel-cylinder">
                       <div
@@ -280,25 +294,25 @@
                         <span class="cabinet-reel-name">{{ reelShop.name }}</span>
                       </div>
                     </div>
-                  </div>
+                  </button>
                   <p v-if="resultMessageVisible" class="cabinet-message" role="status">
                     {{ errorMessage || resultMessage }}
                   </p>
                   <button
+                    ref="leverControlElement"
                     class="cabinet-lever-control"
                     :class="{
                       'is-available': !isSearching && !isPulling && !isSpinning && candidateShops.length > 0,
+                      'is-first-draw-target': firstDrawPromptVisible,
                       'is-pulling': isPulling
                     }"
                     type="button"
                     :disabled="isSearching || isPulling || isSpinning || candidateShops.length === 0"
-                    :aria-label="isSpinning || isSearching ? '抽選中です' : 'もう一度回す'"
+                    :aria-label="leverActionLabel"
                     @click="reroll"
                   >
                     <span class="cabinet-lever-knob" aria-hidden="true"></span>
-                    <span class="lever-control-caption">
-                      {{ isSpinning || isSearching ? "抽選中…" : "もう一度回す" }}
-                    </span>
+                    <span class="lever-control-caption">{{ leverControlCaption }}</span>
                   </button>
                 </div>
               </div>
@@ -353,6 +367,87 @@
         <footer class="site-footer">
           <p>めしガチャ</p>
         </footer>
+      </div>
+      <div v-if="firstDrawPromptVisible" class="first-draw-overlay" :style="leverSpotlightStyle" aria-hidden="true">
+        <div class="first-draw-backdrop"></div>
+        <div class="first-draw-effect">
+          <span class="first-draw-bolt first-draw-bolt-left"></span>
+          <span class="first-draw-bolt first-draw-bolt-right"></span>
+          <p class="first-draw-title">回せ</p>
+        </div>
+      </div>
+      <div
+        v-if="selectedShop"
+        class="shop-detail-overlay"
+        @keydown="handleShopDetailKeydown"
+      >
+        <section
+          id="shopDetailDialog"
+          ref="shopDetailDialogElement"
+          class="shop-detail-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="shopDetailTitle"
+          aria-describedby="shopDetailCatch"
+        >
+          <button
+            ref="shopDetailCloseButton"
+            class="shop-detail-close"
+            type="button"
+            aria-label="店舗詳細を閉じる"
+            @click="closeShopDetails"
+          >×</button>
+          <div class="shop-detail-photo-wrap">
+            <img
+              v-if="selectedShop.photoUrl && !failedShopPhotos[selectedShop.id]"
+              class="shop-detail-photo"
+              :src="selectedShop.photoUrl"
+              :alt="`${selectedShop.name}の店舗写真`"
+              @error="handleShopPhotoError(selectedShop.id)"
+            >
+            <div v-else class="shop-detail-photo-placeholder" aria-hidden="true">
+              {{ selectedShop.genreLabel }}
+            </div>
+          </div>
+          <div class="shop-detail-content">
+            <p class="shop-detail-meta">{{ selectedShop.genreLabel }} <span aria-hidden="true">/</span> {{ selectedShop.station }}</p>
+            <h2 id="shopDetailTitle" class="shop-detail-title">{{ selectedShop.name }}</h2>
+            <p id="shopDetailCatch" class="shop-detail-catch">{{ selectedShop.catch }}</p>
+            <dl class="shop-detail-facts">
+              <div>
+                <dt>住所</dt>
+                <dd>{{ selectedShop.address || "住所情報なし" }}</dd>
+              </div>
+              <div>
+                <dt>予算</dt>
+                <dd>{{ selectedShop.budgetLabel }}</dd>
+              </div>
+              <div>
+                <dt>支払い方法</dt>
+                <dd><span class="shop-payment-method">クレジットカード</span> {{ selectedShop.creditCard || "掲載情報なし" }}</dd>
+              </div>
+              <div>
+                <dt>距離</dt>
+                <dd>{{ selectedShop.distanceMeters == null ? "距離情報なし" : `${selectedShop.distanceMeters}m（${selectedLocationLabel}から）` }}</dd>
+              </div>
+            </dl>
+            <div class="shop-detail-actions">
+              <a
+                class="shop-directions-button"
+                :href="shopDirectionsUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+              >ここに決めた</a>
+              <a
+                v-if="selectedShop.url"
+                class="shop-hotpepper-button"
+                :href="selectedShop.url"
+                target="_blank"
+                rel="noopener noreferrer"
+              >ホットペッパーで店舗情報を見る</a>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   </body>

@@ -1,5 +1,6 @@
 import * as THREE from "https://unpkg.com/three@0.180.0/build/three.module.js";
 
+
 const symbolGlyphs = ["丼", "麺", "酒", "串", "魚", "餃", "珈", "甘", "飯"];
 const symbolTextureCache = new Map();
 const motifStyles = {
@@ -15,7 +16,6 @@ const motifStyles = {
   肴: { name: "和のごはん", accent: "#718c56", illustration: "fish" },
   飯: { name: "ごはん", accent: "#d99132", illustration: "bowl" },
 };
-
 function drawBowl(context, x, y, accent) {
   context.save();
   context.translate(x, y);
