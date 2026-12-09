@@ -1,29 +1,64 @@
-"""地名・駅名から緯度・経度を求める（Photon / OpenStreetMap を使用）。
+"""地名・駅名から緯度・経度を求める（Photon / Nominatim・OpenStreetMap を使用）。
 
-基本設計書 6 で方法は未決定のため、既存の meshi-gacha と同じ Photon を暫定的に使う。
+Nominatim を優先し、応答しない場合は Photon にフォールバックする。
+Nominatim 利用時は識別可能な User-Agent を送る（利用ポリシー対応）。
 """
 
 import httpx
 
 PHOTON_URL = "https://photon.komoot.io/api/"
+NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
+USER_AGENT = "meshi-gacha-graduation/1.0 (https://meshi.me)"
 
 
 class GeocodeError(Exception):
     pass
 
 
-async def geocode(http: httpx.AsyncClient, place: str) -> tuple[float, float]:
-    try:
-        response = await http.get(
-            PHOTON_URL,
-            params={"q": place, "limit": 1, "lang": "default", "lat": 35.68, "lon": 139.76},
-            timeout=10,
-        )
-        response.raise_for_status()
-        features = response.json().get("features", [])
-    except (httpx.HTTPError, ValueError) as exc:
-        raise GeocodeError("地名の検索に失敗しました。") from exc
+async def _geocode_photon(http: httpx.AsyncClient, place: str) -> tuple[float, float] | None:
+    response = await http.get(
+        PHOTON_URL,
+        params={"q": place, "limit": 1, "lang": "default", "lat": 35.68, "lon": 139.76},
+        timeout=5,
+    )
+    response.raise_for_status()
+    features = response.json().get("features", [])
     if not features:
-        raise GeocodeError(f"「{place}」の場所が見つかりませんでした。")
+        return None
     lng, lat = features[0]["geometry"]["coordinates"]
     return lat, lng
+
+
+async def _geocode_nominatim(http: httpx.AsyncClient, place: str) -> tuple[float, float] | None:
+    response = await http.get(
+        NOMINATIM_URL,
+        params={
+            "q": place,
+            "format": "jsonv2",
+            "limit": 1,
+            "countrycodes": "jp",
+            "accept-language": "ja",
+        },
+        headers={"User-Agent": USER_AGENT},
+        timeout=10,
+    )
+    response.raise_for_status()
+    results = response.json()
+    if not results:
+        return None
+    return float(results[0]["lat"]), float(results[0]["lon"])
+
+
+async def geocode(http: httpx.AsyncClient, place: str) -> tuple[float, float]:
+    found = False
+    for provider in (_geocode_nominatim, _geocode_photon):
+        try:
+            result = await provider(http, place)
+        except (httpx.HTTPError, ValueError, KeyError, TypeError):
+            continue
+        if result is not None:
+            return result
+        found = True
+    if found:
+        raise GeocodeError(f"「{place}」の場所が見つかりませんでした。")
+    raise GeocodeError("地名の検索に失敗しました。")
