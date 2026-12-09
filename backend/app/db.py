@@ -1,4 +1,4 @@
-"""データベース（検索ログ）。
+"""データベース（検索ログ・履歴）。
 
 本番は Amazon RDS for PostgreSQL、開発中は SQLite を使う。接続先は次の順で決める。
 
@@ -90,3 +90,18 @@ def create_engine(url: str | URL) -> AsyncEngine:
 async def create_tables(engine: AsyncEngine) -> None:
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+
+
+class HistoryEntry(Base):
+    """Cookieで識別する利用者が選んだ店舗の履歴。"""
+
+    __tablename__ = "history_entries"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id: Mapped[str] = mapped_column(String(36), index=True)
+    shop_id: Mapped[str] = mapped_column(String(32))
+    shop_name: Mapped[str] = mapped_column(String(200))
+    genre_label: Mapped[str | None] = mapped_column(String(100))
+    selected_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), index=True
+    )

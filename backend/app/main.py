@@ -1,26 +1,30 @@
 """めしガチャ APIサーバー。"""
 
 import logging
+import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from .conditions import GENRES
 from .config import get_allowed_origins, get_api_key
-from .db import SearchLog, create_engine, create_tables, get_database_url
+from .db import HistoryEntry, SearchLog, create_engine, create_tables, get_database_url
 from .geocode import GeocodeError, geocode
 from .hotpepper import HotPepperClient, HotPepperError
 from .schemas import (
     FrontendSearchRequest,
     FrontendSearchResponse,
+    HistoryCreateRequest,
+    HistoryEntryResponse,
     Genre,
     SearchRequest,
     SearchResponse,
@@ -174,6 +178,80 @@ async def select_shop(
     log.selected_shop_id = body.shop_id
     log.selected_at = now.astimezone(timezone.utc)
     await session.commit()
+
+
+USER_COOKIE = "meshi_user_id"
+
+
+def get_user_id(request: Request, response: Response) -> str:
+    """Cookieの利用者IDを返す。なければ発行してCookieに保存する。"""
+    user_id = request.cookies.get(USER_COOKIE, "")
+    try:
+        uuid.UUID(user_id)
+    except ValueError:
+        user_id = str(uuid.uuid4())
+        response.set_cookie(
+            USER_COOKIE,
+            user_id,
+            max_age=60 * 60 * 24 * 365,
+            path="/",
+            httponly=True,
+            secure=request.url.scheme == "https"
+            or request.headers.get("x-forwarded-proto") == "https",
+            samesite="lax",
+        )
+    return user_id
+
+
+@app.get("/api/history", response_model=list[HistoryEntryResponse])
+async def list_history(
+    request: Request,
+    response: Response,
+    session: AsyncSession = Depends(get_session),
+) -> list[HistoryEntryResponse]:
+    user_id = get_user_id(request, response)
+    rows = await session.scalars(
+        select(HistoryEntry)
+        .where(HistoryEntry.user_id == user_id)
+        .order_by(HistoryEntry.selected_at.desc())
+        .limit(20)
+    )
+    return [
+        HistoryEntryResponse(
+            id=row.id,
+            shop_id=row.shop_id,
+            shop_name=row.shop_name,
+            genre_label=row.genre_label,
+            selected_at=row.selected_at,
+        )
+        for row in rows
+    ]
+
+
+@app.post("/api/history", response_model=HistoryEntryResponse, status_code=201)
+async def create_history(
+    body: HistoryCreateRequest,
+    request: Request,
+    response: Response,
+    session: AsyncSession = Depends(get_session),
+) -> HistoryEntryResponse:
+    user_id = get_user_id(request, response)
+    entry = HistoryEntry(
+        user_id=user_id,
+        shop_id=body.shop_id,
+        shop_name=body.shop_name,
+        genre_label=body.genre_label,
+    )
+    session.add(entry)
+    await session.commit()
+    await session.refresh(entry)
+    return HistoryEntryResponse(
+        id=entry.id,
+        shop_id=entry.shop_id,
+        shop_name=entry.shop_name,
+        genre_label=entry.genre_label,
+        selected_at=entry.selected_at,
+    )
 
 
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "meshi-gacha"

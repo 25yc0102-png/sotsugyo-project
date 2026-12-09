@@ -1,6 +1,8 @@
 from enum import StrEnum
 from typing import Literal
 
+from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .conditions import GENRES, Appetite, Budget
@@ -126,3 +128,19 @@ class SelectionRequest(BaseModel):
 class Genre(BaseModel):
     code: str
     name: str
+
+
+class HistoryCreateRequest(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    shop_id: str = Field(alias="shopId", max_length=32)
+    shop_name: str = Field(alias="shopName", max_length=200)
+    genre_label: str | None = Field(default=None, alias="genreLabel", max_length=100)
+
+
+class HistoryEntryResponse(BaseModel):
+    id: str
+    shop_id: str = Field(serialization_alias="shopId")
+    shop_name: str = Field(serialization_alias="shopName")
+    genre_label: str | None = Field(serialization_alias="genreLabel")
+    selected_at: datetime = Field(serialization_alias="selectedAt")
