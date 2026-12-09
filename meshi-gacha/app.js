@@ -80,6 +80,7 @@ async function searchShops(criteria) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       genre: criteria.genre,
+      appetite: criteria.appetite,
       budget: budgetMap[criteria.budget],
       rangeMeters: criteria.rangeMeters,
       moods: criteria.moods,
@@ -253,11 +254,11 @@ createApp({
     }
 
     function shuffle(items) {
-      // チェーン店は重みを下げて、結果に出にくくする（除外はしない）。
+      // チェーン店は重みを下げ、腹具合に合う店は重みを上げて抽選する（除外はしない）。
       return [...items]
         .map((shop) => ({
           shop,
-          key: Math.random() ** (1 / (shop.isChain ? 0.25 : 1)),
+          key: Math.random() ** (1 / ((shop.isChain ? 0.25 : 1) * (shop.appetiteMatch ? 2 : 1))),
         }))
         .sort((a, b) => b.key - a.key)
         .map(({ shop }) => shop);

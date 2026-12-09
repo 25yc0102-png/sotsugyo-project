@@ -37,6 +37,7 @@ class FrontendSearchRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     genre: Literal["any", "izakaya", "ramen", "cafe"]
+    appetite: Appetite = Appetite.NORMAL
     budget: Literal["under3000", "3001to5000", "5001to7000", "any"]
     range_meters: Literal[500, 1000, 2000, 3000] = Field(alias="rangeMeters")
     moods: list[str] = Field(default_factory=list, max_length=2)
@@ -76,6 +77,7 @@ class FrontendShop(BaseModel):
     cuisine: str | None
     mood: str | None
     is_chain: bool = Field(default=False, serialization_alias="isChain")
+    appetite_match: bool = Field(default=False, serialization_alias="appetiteMatch")
     photo_url: str | None = Field(serialization_alias="photoUrl")
     url: str | None
     map_url: str = Field(serialization_alias="mapUrl")
