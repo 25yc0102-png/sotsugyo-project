@@ -226,6 +226,30 @@ h1 span {
 .question-heading {
   margin-bottom: 23px;
 }
+
+.history-entry {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.history-open-button {
+  min-height: 42px;
+  padding: 7px 13px;
+  border: 1px solid #14523d;
+  border-radius: 6px;
+  color: #14523d;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.history-open-button:hover {
+  background: #f0f5f1;
+}
+
 .step-progress {
   width: min(100%, 760px);
   min-height: 28px;
@@ -3431,6 +3455,171 @@ h1 span {
 @media (prefers-reduced-motion: reduce) {
   .shop-detail-overlay,
   .shop-detail-dialog {
+    animation: none;
+  }
+}
+
+.shop-history-overlay {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(12 17 14 / 48%);
+  overscroll-behavior: contain;
+  animation: shop-detail-backdrop-in 160ms ease-out both;
+}
+
+.shop-history-dialog {
+  position: relative;
+  width: min(560px, 100%);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 28px;
+  border: 1px solid #d6ddd4;
+  border-radius: 12px;
+  color: #172b24;
+  background: #fff;
+  box-shadow: 0 24px 70px #080f0bd1;
+  animation: shop-detail-card-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.shop-history-dialog h2 {
+  margin: 0;
+  padding-right: 42px;
+  font-size: 22px;
+}
+
+.shop-history-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #d6ddd4;
+  border-radius: 50%;
+  color: #1b2c23;
+  background: #fff;
+  font-size: 30px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.shop-history-description {
+  margin: 7px 0 18px;
+  color: #637269;
+  font-size: 13px;
+}
+
+.shop-history-message {
+  margin: 18px 0 0;
+  color: #45554c;
+  font-size: 14px;
+}
+
+.shop-history-message p {
+  margin: 0 0 12px;
+}
+
+.shop-history-retry {
+  min-height: 40px;
+  padding: 7px 12px;
+  border: 1px solid #14523d;
+  border-radius: 6px;
+  color: #14523d;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.shop-history-list {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid #e0e6df;
+  list-style: none;
+}
+
+.shop-history-list li {
+  display: grid;
+  gap: 5px;
+  padding: 13px 0;
+  border-bottom: 1px solid #e0e6df;
+}
+
+.shop-history-item-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.shop-history-item-main strong {
+  overflow-wrap: anywhere;
+  font-size: 15px;
+}
+
+.shop-history-item-main span {
+  flex: 0 0 auto;
+  color: #a83227;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.shop-history-list time {
+  color: #637269;
+  font-size: 12px;
+}
+
+.shop-history-dialog :focus-visible {
+  outline: 3px solid #e09e23;
+  outline-offset: 3px;
+}
+
+.shop-history-close:focus-visible {
+  outline-offset: 1px;
+}
+
+.history-save-message,
+.history-save-error {
+  margin: 10px 0 0;
+  font-size: 12px;
+}
+
+.history-save-message {
+  color: #14523d;
+}
+
+.history-save-error {
+  color: #a83227;
+}
+
+@media (max-width: 480px) {
+  .shop-history-overlay {
+    padding: 12px;
+  }
+
+  .shop-history-dialog {
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+    padding: 22px 18px;
+    border-radius: 9px;
+  }
+
+  .shop-history-item-main {
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shop-history-overlay,
+  .shop-history-dialog {
     animation: none;
   }
 }

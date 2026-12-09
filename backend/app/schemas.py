@@ -1,3 +1,4 @@
+from datetime import datetime
 from enum import StrEnum
 from typing import Literal
 
@@ -119,6 +120,22 @@ class SearchResponse(BaseModel):
 
 class SelectionRequest(BaseModel):
     shop_id: str = Field(max_length=32)
+
+
+class ShopHistoryRequest(BaseModel):
+    shop_id: str = Field(alias="shopId", min_length=1, max_length=32)
+    shop_name: str = Field(alias="shopName", min_length=1, max_length=200)
+    genre_label: str = Field(alias="genreLabel", min_length=1, max_length=64)
+
+
+class ShopHistoryItem(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str
+    shop_id: str = Field(serialization_alias="shopId")
+    shop_name: str = Field(serialization_alias="shopName")
+    genre_label: str = Field(serialization_alias="genreLabel")
+    selected_at: datetime = Field(serialization_alias="selectedAt")
 
 
 class Genre(BaseModel):

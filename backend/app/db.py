@@ -56,6 +56,20 @@ class SearchLog(Base):
     selected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class ShopDecisionHistory(Base):
+    """Cookie ごとの「ここに決めた」履歴。"""
+
+    __tablename__ = "shop_decision_history"
+
+    sequence: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    id: Mapped[str] = mapped_column(String(36), unique=True, default=lambda: str(uuid.uuid4()))
+    session_hash: Mapped[str] = mapped_column(String(64), index=True)
+    shop_id: Mapped[str] = mapped_column(String(32))
+    shop_name: Mapped[str] = mapped_column(String(200))
+    genre_label: Mapped[str] = mapped_column(String(64))
+    selected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
 def _url_from_secret(secret_id: str) -> URL:
     import boto3  # 本番（RDS）でのみ使う
 

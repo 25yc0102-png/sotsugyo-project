@@ -117,6 +117,15 @@ createApp({
     const selectedShop = ref(null);
     const shopDetailDialogElement = ref(null);
     const shopDetailCloseButton = ref(null);
+    const historyDialogOpen = ref(false);
+    const historyDialogElement = ref(null);
+    const historyCloseButton = ref(null);
+    const decisionHistory = ref([]);
+    const isLoadingHistory = ref(false);
+    const historyLoadError = ref("");
+    const isSavingDecision = ref(false);
+    const historySaveStatus = ref("");
+    const historySaveError = ref("");
     const hasPulledLeverOnce = ref(false);
     const leverControlElement = ref(null);
     const leverSpotlightStyle = ref({});
@@ -202,9 +211,12 @@ createApp({
       && !hasPulledLeverOnce.value
     ));
     let shopDetailsTrigger = null;
+    let historyDialogTrigger = null;
     let previousBodyOverflow = "";
     async function openShopDetails(shop, event) {
       if (isSpinning.value || !drawnShops.value.some((result) => result.id === shop.id)) return;
+      historySaveStatus.value = "";
+      historySaveError.value = "";
       shopDetailsTrigger = event.currentTarget;
       previousBodyOverflow = document.body.style.overflow;
       document.body.style.overflow = "hidden";
@@ -248,6 +260,125 @@ createApp({
       }
     }
 
+    async function loadDecisionHistory() {
+      isLoadingHistory.value = true;
+      historyLoadError.value = "";
+      try {
+        const response = await fetch("/api/history", {
+          credentials: "same-origin",
+          headers: { Accept: "application/json" },
+        });
+        if (!response.ok) {
+          throw new Error(`履歴を読み込めませんでした（HTTP ${response.status}）。`);
+        }
+
+        const history = await response.json();
+        const isValidHistory = Array.isArray(history) && history.every((item) => (
+          item
+          && typeof item.id === "string"
+          && typeof item.shopId === "string"
+          && typeof item.shopName === "string"
+          && typeof item.genreLabel === "string"
+          && typeof item.selectedAt === "string"
+          && Number.isFinite(Date.parse(item.selectedAt))
+        ));
+        if (!isValidHistory) {
+          throw new Error("履歴データの形式が正しくありません。");
+        }
+        decisionHistory.value = history;
+      } catch (error) {
+        historyLoadError.value = error instanceof Error
+          ? error.message
+          : "履歴の読み込みに失敗しました。";
+      } finally {
+        isLoadingHistory.value = false;
+      }
+    }
+
+    async function openDecisionHistory(event) {
+      historyDialogTrigger = event.currentTarget;
+      previousBodyOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      historyDialogOpen.value = true;
+      await nextTick();
+      historyCloseButton.value?.focus();
+      await loadDecisionHistory();
+    }
+
+    function closeDecisionHistory() {
+      if (!historyDialogOpen.value) return;
+      historyDialogOpen.value = false;
+      document.body.style.overflow = previousBodyOverflow;
+      const trigger = historyDialogTrigger;
+      historyDialogTrigger = null;
+      nextTick(() => {
+        if (trigger?.isConnected) trigger.focus();
+      });
+    }
+
+    function handleHistoryDialogKeydown(event) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeDecisionHistory();
+        return;
+      }
+      if (event.key !== "Tab" || !historyDialogElement.value) return;
+
+      const focusable = [...historyDialogElement.value.querySelectorAll("button:not(:disabled), a[href]")];
+      if (focusable.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    async function recordDecision(shop) {
+      if (!shop || isSavingDecision.value) return;
+      historySaveStatus.value = "";
+      historySaveError.value = "";
+      isSavingDecision.value = true;
+      try {
+        const response = await fetch("/api/history", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            shopId: shop.id,
+            shopName: shop.name,
+            genreLabel: shop.genreLabel,
+          }),
+        });
+        if (!response.ok) {
+          throw new Error(`履歴を保存できませんでした（HTTP ${response.status}）。`);
+        }
+        historySaveStatus.value = "決めたお店を履歴に保存しました。";
+      } catch (error) {
+        historySaveError.value = error instanceof Error
+          ? error.message
+          : "履歴の保存に失敗しました。";
+      } finally {
+        isSavingDecision.value = false;
+      }
+    }
+
+    function formatHistoryDate(value) {
+      return new Intl.DateTimeFormat("ja-JP", {
+        year: "numeric",
+        month: "numeric",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(new Date(value));
+    }
+
     let spotlightRefreshTimer = null;
     function updateLeverSpotlight() {
       if (!firstDrawPromptVisible.value || !leverControlElement.value) return;
@@ -281,7 +412,7 @@ createApp({
       window.removeEventListener("resize", updateLeverSpotlight);
       window.removeEventListener("scroll", updateLeverSpotlight, true);
       if (spotlightRefreshTimer !== null) window.clearTimeout(spotlightRefreshTimer);
-      if (selectedShop.value) document.body.style.overflow = previousBodyOverflow;
+      if (selectedShop.value || historyDialogOpen.value) document.body.style.overflow = previousBodyOverflow;
     });
     const resultHeading = computed(() => (
       drawnShops.value.length > 0 || candidateShops.value.length === 0
@@ -499,11 +630,16 @@ createApp({
       drawnShops,
       errorMessage,
       failedShopPhotos,
+      decisionHistory,
       firstDrawPromptVisible,
+      formatHistoryDate,
       genre,
       genres,
+      handleHistoryDialogKeydown,
       isIzakaya,
       isLocating,
+      isLoadingHistory,
+      isSavingDecision,
       leverControlElement,
       leverActionLabel,
       leverControlCaption,
@@ -528,11 +664,21 @@ createApp({
       shopDetailDialogElement,
       shopDetailCloseButton,
       shopDirectionsUrl,
+      historyDialogOpen,
+      historyDialogElement,
+      historyCloseButton,
+      historyLoadError,
+      historySaveStatus,
+      historySaveError,
       getReelCandidates,
       handleShopPhotoError,
       openShopDetails,
       closeShopDetails,
       handleShopDetailKeydown,
+      openDecisionHistory,
+      closeDecisionHistory,
+      loadDecisionHistory,
+      recordDecision,
       reelDisplayShops,
       screen,
       selectedLocationLabel,

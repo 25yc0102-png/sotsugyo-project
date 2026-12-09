@@ -51,6 +51,8 @@ Invoke-RestMethod `
 | POST | `/api/shops/search` | Vue画面用の店舗検索 |
 | POST | `/api/search` | 店舗検索・シャッフル（検索ログを記録） |
 | POST | `/api/search-logs/{log_id}/selection` | 利用者が決定した店舗を記録 |
+| POST | `/api/history` | 「ここに決めた」店舗をCookie単位で保存 |
+| GET | `/api/history` | Cookieに紐づく直近20件の店舗履歴 |
 
 Vue画面用の`/api/shops/search`リクエスト例：
 
@@ -100,7 +102,33 @@ Vue画面用の`/api/shops/search`リクエスト例：
 
 店舗を決定したら、検索レスポンスの `log_id` を使って `/api/search-logs/{log_id}/selection` に `{"shop_id": "J001234567"}` を送ります。
 
-## データベース（検索ログ）
+Vue画面の「ここに決めた」ボタンは、次の形式で `/api/history` に店舗履歴を保存します。
+
+```json
+{
+  "shopId": "J001234567",
+  "shopName": "店舗名",
+  "genreLabel": "居酒屋"
+}
+```
+
+`GET /api/history` は直近20件を次の形式で返します。
+
+```json
+[
+  {
+    "id": "履歴ID",
+    "shopId": "J001234567",
+    "shopName": "店舗名",
+    "genreLabel": "居酒屋",
+    "selectedAt": "2026-12-09T10:00:00+00:00"
+  }
+]
+```
+
+履歴用CookieはAPIが自動で発行・送信します。フロントエンドでCookieを読み書きする必要はありません。CookieはHttpOnly・SameSite=Laxで1年間有効です。
+
+## データベース（検索ログ・店舗履歴）
 
 検索のたびに `search_logs` テーブルへ1行記録します。テーブルは起動時に自動で作成します。
 
@@ -116,6 +144,8 @@ Vue画面用の`/api/shops/search`リクエスト例：
 | `selected_shop_id`・`selected_at` | 利用者が決定した店舗と日時（UTC） |
 
 ログの記録に失敗しても検索結果は返します（`log_id` は `null`）。
+
+「ここに決めた」店舗は `shop_decision_history` テーブルにCookie単位で保存します。起動時にテーブルを自動で作成します。
 
 接続先は次の順で決まります。
 

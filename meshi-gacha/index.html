@@ -23,7 +23,7 @@
     <div id="app">
       <div
         class="page-shell"
-        :inert="selectedShop !== null"
+        :inert="selectedShop !== null || historyDialogOpen"
         :class="{
           'screen-shake-1': reelStopCount === 1,
           'screen-shake-2': reelStopCount === 2,
@@ -46,6 +46,11 @@
               <p class="eyebrow"><span class="eyebrow-rule" aria-hidden="true"></span>今日のごはんを決めよう</p>
               <h1 id="questionTitle">{{ stepTitle }}</h1>
               <p class="location-status" role="status">{{ locationStatus }}</p>
+              <div v-if="step === 1" class="history-entry">
+                <button class="history-open-button" type="button" @click="openDecisionHistory($event)">
+                  決めたお店の履歴
+                </button>
+              </div>
             </div>
 
             <div class="step-progress" aria-label="質問の進行状況">
@@ -437,6 +442,7 @@
                 :href="shopDirectionsUrl"
                 target="_blank"
                 rel="noopener noreferrer"
+                @click="recordDecision(selectedShop)"
               >ここに決めた</a>
               <a
                 v-if="selectedShop.url"
@@ -446,9 +452,65 @@
                 rel="noopener noreferrer"
               >ホットペッパーで店舗情報を見る</a>
             </div>
+            <p v-if="isSavingDecision" class="history-save-message" role="status">
+              履歴を保存しています…
+            </p>
+            <p v-if="historySaveStatus" class="history-save-message" role="status">
+              {{ historySaveStatus }}
+            </p>
+            <p v-if="historySaveError" class="history-save-error" role="alert">
+              {{ historySaveError }}
+            </p>
           </div>
         </section>
       </div>
+    <div
+      v-if="historyDialogOpen"
+      class="shop-history-overlay"
+      @keydown="handleHistoryDialogKeydown"
+    >
+      <section
+        ref="historyDialogElement"
+        class="shop-history-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="shopHistoryTitle"
+        aria-describedby="shopHistoryDescription"
+      >
+        <button
+          ref="historyCloseButton"
+          class="shop-history-close"
+          type="button"
+          aria-label="履歴を閉じる"
+          @click="closeDecisionHistory"
+        >×</button>
+        <h2 id="shopHistoryTitle">決めたお店の履歴</h2>
+        <p id="shopHistoryDescription" class="shop-history-description">
+          「ここに決めた」を押したお店を、直近20件まで表示します。
+        </p>
+        <p v-if="isLoadingHistory" class="shop-history-message" role="status">
+          履歴を読み込んでいます…
+        </p>
+        <div v-else-if="historyLoadError" class="shop-history-message">
+          <p role="alert">{{ historyLoadError }}</p>
+          <button class="shop-history-retry" type="button" @click="loadDecisionHistory">
+            もう一度読み込む
+          </button>
+        </div>
+        <p v-else-if="decisionHistory.length === 0" class="shop-history-message">
+          まだ決めたお店の履歴はありません。
+        </p>
+        <ol v-else class="shop-history-list">
+          <li v-for="item in decisionHistory" :key="item.id">
+            <div class="shop-history-item-main">
+              <strong>{{ item.shopName }}</strong>
+              <span>{{ item.genreLabel }}</span>
+            </div>
+            <time :datetime="item.selectedAt">{{ formatHistoryDate(item.selectedAt) }}</time>
+          </li>
+        </ol>
+      </section>
+    </div>
     </div>
   </body>
 </html>
