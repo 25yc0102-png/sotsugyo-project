@@ -327,45 +327,6 @@
               </div>
             </div>
 
-            <section
-              v-if="drawnShops.length > 0 && !isSpinning"
-              class="shop-details-section"
-              aria-labelledby="shopDetailsTitle"
-            >
-              <h2 id="shopDetailsTitle">当たったお店</h2>
-              <div class="shop-grid" aria-live="polite">
-                <article v-for="shop in drawnShops" :key="shop.id" class="shop-card">
-                  <div class="shop-photo-wrap">
-                    <img
-                      v-if="shop.photoUrl && !failedShopPhotos[shop.id]"
-                      class="shop-photo"
-                      :src="shop.photoUrl"
-                      :alt="`${shop.name}の店舗写真`"
-                      loading="lazy"
-                      decoding="async"
-                      @error="handleShopPhotoError(shop.id)"
-                    >
-                    <div v-else class="photo-placeholder" aria-hidden="true">{{ shop.genreLabel }}</div>
-                    <span v-if="shop.distanceMeters != null" class="distance-badge">{{ shop.distanceMeters }}m</span>
-                  </div>
-                  <div class="shop-card-body">
-                    <div class="shop-meta">
-                      <span class="genre-label">{{ shop.genreLabel }}</span>
-                      <span class="meta-divider" aria-hidden="true">/</span>
-                      <span>{{ shop.station }}</span>
-                    </div>
-                    <h3 class="shop-name">{{ shop.name }}</h3>
-                    <p class="shop-catch">{{ shop.catch }}</p>
-                    <div class="shop-details">
-                      <div class="shop-detail-line"><span class="detail-symbol" aria-hidden="true">〒</span><span>{{ shop.address }}</span></div>
-                      <div class="shop-detail-line"><span class="detail-symbol" aria-hidden="true">￥</span><span>{{ shop.budgetLabel }}</span></div>
-                      <div class="shop-detail-line"><span class="detail-symbol" aria-hidden="true">↗</span><span>{{ shop.distanceMeters == null ? "距離情報なし" : shop.distanceMeters + "m（" + selectedLocationLabel + "から）" }}</span></div>
-                    </div>
-                    <a v-if="shop.url" class="shop-link" :href="shop.url" target="_blank" rel="noopener noreferrer">店舗の詳細を見る</a>
-                  </div>
-                </article>
-              </div>
-            </section>
           </section>
         </main>
 
