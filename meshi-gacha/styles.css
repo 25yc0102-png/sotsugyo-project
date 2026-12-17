@@ -2815,22 +2815,17 @@ h1 span {
 }
 
 .cabinet-reel-photo {
-  position: absolute;
-  z-index: 1;
-  inset: 0;
+  flex: 1 1 auto;
+  min-height: 0;
   width: 100%;
-  height: 100%;
   border-radius: 2px;
   object-fit: cover;
 }
 
 .cabinet-reel-name {
-  position: relative;
-  z-index: 2;
+  flex: 0 0 auto;
+  margin-top: auto;
   padding: 2px 4px;
-  border-radius: 3px;
-  background: #fff8e9e6;
-  box-shadow: 0 1px 3px #24100f88;
   color: #201411;
 }
 
