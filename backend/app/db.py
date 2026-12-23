@@ -1,20 +1,13 @@
 """データベース（検索ログ・履歴）。
 
-本番は Amazon RDS for PostgreSQL、開発中は SQLite を使う。接続先は次の順で決める。
-
-1. DATABASE_URL（例：postgresql+asyncpg://user:pass@host:5432/meshigacha）
-2. DB_SECRET_ID（Secrets Manager のシークレット。username・password を含む）と DB_HOST・DB_PORT・DB_NAME
-3. どちらもなければ backend/meshi_gacha.db（SQLite）
+EC2上のSQLite（backend/meshi_gacha.db）で実装する。
 """
 
-import json
-import os
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from sqlalchemy import JSON, Boolean, DateTime, Integer, String
-from sqlalchemy.engine import URL
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -56,35 +49,12 @@ class SearchLog(Base):
     selected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-def _url_from_secret(secret_id: str) -> URL:
-    import boto3  # 本番（RDS）でのみ使う
-
-    client = boto3.client("secretsmanager")
-    secret = json.loads(client.get_secret_value(SecretId=secret_id)["SecretString"])
-    return URL.create(
-        "postgresql+asyncpg",
-        username=secret["username"],
-        password=secret["password"],
-        host=secret.get("host") or os.environ["DB_HOST"],
-        port=int(secret.get("port") or os.environ.get("DB_PORT", "5432")),
-        database=secret.get("dbname") or os.environ.get("DB_NAME", "meshigacha"),
-    )
-
-
-def get_database_url() -> str | URL:
-    if url := os.environ.get("DATABASE_URL"):
-        return url
-    if secret_id := os.environ.get("DB_SECRET_ID"):
-        return _url_from_secret(secret_id)
+def get_database_url() -> str:
     return f"sqlite+aiosqlite:///{SQLITE_PATH.as_posix()}"
 
 
-def create_engine(url: str | URL) -> AsyncEngine:
-    kwargs = {}
-    if not str(url).startswith("sqlite"):
-        # RDS の再起動やフェイルオーバー後に切れた接続を使わないようにする
-        kwargs = {"pool_pre_ping": True, "pool_size": 5, "max_overflow": 5}
-    return create_async_engine(url, **kwargs)
+def create_engine(url: str) -> AsyncEngine:
+    return create_async_engine(url)
 
 
 async def create_tables(engine: AsyncEngine) -> None:

@@ -16,7 +16,7 @@ BODY = {"budget": "any", "appetite": "normal", "lat": 35.68, "lng": 139.76}
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("HOTPEPPER_API_KEY", "test-key")
-    monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{(tmp_path / 'test.db').as_posix()}")
+    monkeypatch.setattr("app.db.SQLITE_PATH", tmp_path / "test.db")
     fake = FakeClient({(1, ()): [shop("a"), shop("b")]})
     app.dependency_overrides[get_hotpepper] = lambda: fake
     app.dependency_overrides[get_now] = lambda: WED_19

@@ -147,13 +147,9 @@ Vue画面の「ここに決めた」ボタンは、次の形式で `/api/history
 
 「ここに決めた」店舗は `history_entries` テーブルにCookie単位で保存します。起動時にテーブルを自動で作成します。
 
-接続先は次の順で決まります。
+データベースはEC2上のSQLite（`backend/meshi_gacha.db`）で実装する。
 
-1. `DATABASE_URL`（例：`postgresql+asyncpg://user:pass@localhost:5432/meshigacha`）
-2. `DB_SECRET_ID`（Secrets Manager のシークレットID）と `DB_HOST`・`DB_PORT`・`DB_NAME`。本番のRDSではこちらを使い、EC2のIAMロールに `secretsmanager:GetSecretValue` を許可する
-3. どちらもなければ `backend/meshi_gacha.db`（SQLite、開発用）
-
-集計の例（PostgreSQL）：
+集計の例：
 
 ```sql
 -- 条件ごとの検索数（シャッフルを除く）、シャッフル回数、店舗の決定数
@@ -181,3 +177,4 @@ ORDER BY searches DESC;
 - 予算：なるべく安く＝B009・B010、手頃＝B011・B001
 - 地名・駅名：Photon（OpenStreetMap）で緯度・経度を取得する
 - 提示済み店舗：サーバーでは保持せず、クライアントが `presented_ids` で送る（DB不要）
+

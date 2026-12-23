@@ -97,7 +97,7 @@ def test_frontend_search_endpoint_returns_503_without_api_key(monkeypatch, tmp_p
 
 def test_frontend_search_endpoint_uses_fake_hotpepper(monkeypatch, tmp_path):
     monkeypatch.setenv("HOTPEPPER_API_KEY", "test-key")
-    monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{(tmp_path / 'test.db').as_posix()}")
+    monkeypatch.setattr("app.db.SQLITE_PATH", tmp_path / "test.db")
     fake = FakeHotPepperClient([shop("sample", "2,500円", card="利用可")])
     app.dependency_overrides[get_hotpepper] = lambda: fake
     # 店舗の営業時間（11:00～23:00）内に固定し、実行時刻で結果が変わらないようにする
@@ -121,7 +121,7 @@ def test_frontend_search_endpoint_uses_fake_hotpepper(monkeypatch, tmp_path):
 
 def test_frontend_page_is_served_by_fastapi(monkeypatch, tmp_path):
     monkeypatch.setenv("HOTPEPPER_API_KEY", "test-key")
-    monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{(tmp_path / 'static.db').as_posix()}")
+    monkeypatch.setattr("app.db.SQLITE_PATH", tmp_path / "static.db")
 
     with TestClient(app) as client:
         response = client.get("/")
