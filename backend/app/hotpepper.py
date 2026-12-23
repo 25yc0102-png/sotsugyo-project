@@ -23,6 +23,7 @@ class HotPepperClient:
         range_code: int,
         genres: list[str],
         budgets: list[str],
+        keyword: str | None = None,
     ) -> list[dict[str, Any]]:
         """検索地点から近い順に最大100件の店舗を返す。"""
         params: list[tuple[str, str | int | float]] = [
@@ -35,6 +36,8 @@ class HotPepperClient:
         ]
         params += [("genre", code) for code in genres]
         params += [("budget", code) for code in budgets]
+        if keyword:
+            params += [("keyword", keyword)]
         try:
             response = await self._http.get(GOURMET_URL, params=params, timeout=10)
             response.raise_for_status()

@@ -7,7 +7,7 @@ from math import asin, cos, radians, sin, sqrt
 from typing import Any
 from urllib.parse import quote
 
-from .conditions import BUDGET_CODES, BUDGET_ORDER, RANGES, api_genre_codes, matches_appetite
+from .conditions import BUDGET_CODES, BUDGET_ORDER, GENRES, RANGES, api_genre_codes, matches_appetite
 from .hotpepper import HotPepperClient
 from .opening_hours import OpenStatus, open_status
 from .schemas import (
@@ -29,6 +29,18 @@ FRONTEND_GENRES = {
     "cafe": ("G014", "カフェ"),
 }
 FRONTEND_RANGES = {500: 2, 1000: 3, 2000: 4, 3000: 5}
+
+
+def _resolve_frontend_genre(genre: str) -> tuple[str | None, str]:
+    """フロントの genre 値を (HotPepper コード, 表示ラベル) に変換する。
+
+    4つのジャンルIDは FRONTEND_GENRES で変換し、それ以外は GENRES にある
+    ジャンルコード（G004 など）そのものを使う。schemas.py で検証済みのため
+    ここでは必ずどちらかに当たる。
+    """
+    if genre in FRONTEND_GENRES:
+        return FRONTEND_GENRES[genre]
+    return genre, GENRES[genre]
 CUISINE_KEYWORDS = {
     "chinese": ("中華", "中国"),
     "yakitori": ("焼き鳥", "焼鳥", "串焼"),
@@ -128,7 +140,7 @@ def _to_frontend_shop(
     lat: float,
     lng: float,
 ) -> tuple[FrontendShop, int]:
-    _, genre_label = FRONTEND_GENRES[req.genre]
+    _, genre_label = _resolve_frontend_genre(req.genre)
     genre = raw.get("genre") or {}
     sub_genre = raw.get("sub_genre") or {}
     budget = raw.get("budget") or {}
@@ -144,9 +156,16 @@ def _to_frontend_shop(
             sub_genre.get("name", ""),
         )
     )
-    cuisine = _matching_preference(search_text, req.cuisines, CUISINE_KEYWORDS)
-    mood = _matching_preference(search_text, req.moods, MOOD_KEYWORDS)
-    score = int(cuisine is not None) + int(mood is not None)
+    if req.genre in FRONTEND_GENRES and not req.keyword:
+        cuisine = _matching_preference(search_text, req.cuisines, CUISINE_KEYWORDS)
+        mood = _matching_preference(search_text, req.moods, MOOD_KEYWORDS)
+        score = int(cuisine is not None) + int(mood is not None)
+    else:
+        # ジャンルコード指定（「その他」の5ジャンル）またはキーワード指定は距離のみで並べる。
+        # moods / cuisines は居酒屋用の好みのため、ここでは使わない。
+        cuisine = None
+        mood = None
+        score = 0
     actual_genre_label = genre.get("name") or genre_label
     return (
         FrontendShop(
@@ -183,13 +202,14 @@ async def search_frontend_shops(
     lng: float,
     now: datetime,
 ) -> FrontendSearchResponse:
-    genre_code, _ = FRONTEND_GENRES[req.genre]
+    genre_code, _ = _resolve_frontend_genre(req.genre)
     raw_shops = await client.search(
         lat,
         lng,
         FRONTEND_RANGES[req.range_meters],
         [genre_code] if genre_code else [],
         [],
+        req.keyword,
     )
     shops: list[tuple[FrontendShop, int]] = []
     for raw in raw_shops:

@@ -37,7 +37,12 @@ class FrontendSearchRequest(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    genre: Literal["any", "izakaya", "ramen", "cafe"]
+    genre: str = Field(description="ジャンルID（any / izakaya / ramen / cafe）またはジャンルコード（G004 など）")
+    keyword: str | None = Field(
+        default=None,
+        max_length=50,
+        description="キーワード（例：寿司）。指定するときジャンルは指定しない（any のまま送る）",
+    )
     appetite: Appetite = Appetite.NORMAL
     budget: Literal["under3000", "3001to5000", "5001to7000", "any"]
     range_meters: Literal[500, 1000, 2000, 3000] = Field(alias="rangeMeters")
@@ -59,6 +64,12 @@ class FrontendSearchRequest(BaseModel):
             raise ValueError("料理・店の種類の選択が不正です。")
         if self.place:
             self.place = self.place.strip()
+        if self.genre not in {"any", "izakaya", "ramen", "cafe"} and self.genre not in GENRES:
+            raise ValueError("ジャンルが不正です。")
+        if self.keyword is not None:
+            self.keyword = self.keyword.strip()
+            if not self.keyword:
+                self.keyword = None
         return self
 
 
