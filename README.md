@@ -1,71 +1,126 @@
 # めしガチャ
 
-このリポジトリには、API を利用する旧サンプルと、Vue で作った「めしガチャ」の画面確認用プロトタイプがあります。
+現在地や条件から飲食店をガチャ（スロット）で3店抽選して提示する、卒業制作のWebサービスです。本番サイトは **https://meshi.me** です。
 
-## めしガチャ Vue UI
+## 使い方
 
-`meshi-gacha/` は Vue 3 を CDN から読み込み、モックデータで動作します。Node.jsなしのプレビュー方法や、将来バックエンドと接続するときの方針は [めしガチャのREADME](./meshi-gacha/README.md) を確認してください。
+1. 場所（現在地または駅名・地名）、予算、腹具合、ジャンル、検索範囲を選びます。
+2. 「めしガチャを回す」を押すと、条件に合う実在店舗の候補を検索します。
+3. レバーを引くとスロットのリールが回り、3店が抽選されます。気に入らなければ再抽選できます。
+4. リールを選ぶと店舗詳細が開きます。「ここに決めた」でGoogleマップの経路案内を開き、決定履歴に記録します。
 
-## 旧サンプル
+ログインやアカウントはありません。決定履歴はCookieで発行するランダムなIDに紐づけて保存します。
 
-ルートの `index.html` は、エリア・料理ジャンル・予算からホットペッパーグルメ Webサービス API を呼び出す旧サンプルです。
-ジャンル・予算・検索範囲などを選び、3本のスロットリールでお店を抽選する Web アプリです。現在の画面はVue 3と架空のサンプル店舗データで動くフロントエンド試作です。
+## 構成（本番）
 
-## 公開ページ
-
-画面は [GitHub Pages](https://25yc0102-png.github.io/sotsugyo-project/) で公開しています。現状はVueをCDNから読み込む静的な画面試作で、抽選には架空のサンプルデータを使用します。実在店舗の検索はフロントエンドにまだ接続されていません。
-
-## ローカルで使う
-
-### ローカルでの起動
-
-PowerShell でこのフォルダーを開き、設定ファイルを作成します。
-Node.js は不要です。リポジトリを取得後、`meshi-gacha/index.html` をブラウザーで開いてください。Vue本体の読み込みにはインターネット接続が必要です。ローカルHTTPサーバーを使う場合は、リポジトリ直下で次を実行し、`http://localhost:8000/meshi-gacha/` を開きます。
-
-```powershell
-py -m http.server 8000
+```
+ブラウザ
+  └─ Route 53 (meshi.me)
+       └─ CloudFront
+            ├─ 静的ファイル → S3 (sotsugyo-seisaku)
+            └─ /api/* → EC2 (t3.small, FastAPI, uvicorn, TCP 8000)
+                         └─ ホットペッパーグルメAPI（店舗検索）
+                         └─ SQLite (backend/meshi_gacha.db：決定履歴・検索ログ)
 ```
 
-画面ではジャンル・予算・好み・範囲を選んで抽選できます。店舗名や住所はすべて画面確認用の架空データです。
-
-## API キーとプライバシー
-
-現在のフロントエンド試作は店舗検索API、位置情報、外部検索サービスに接続せず、APIキーや個人情報も扱いません。旧ローカルAPIサーバー `meshi-gacha/server.ps1` は残っていますが、この試作画面からは利用しません。将来APIを接続する場合、APIキーはフロントエンドに置かずバックエンドで管理してください。
-
-### API 表記
-## 使用技術とデータ表記
-
-- HTML、CSS、JavaScript
-- 旧ローカル API サーバー: PowerShell スクリプト（現在の画面からは未接続）
-- 店舗情報: [ホットペッパーグルメ Webサービス](https://webservice.recruit.co.jp/)
-- 地名検索: [Photon](https://photon.komoot.io/) / [OpenStreetMap](https://www.openstreetmap.org/copyright)
-
-実データ/APIを接続する際は、ホットペッパーグルメ Webサービスの利用規約と[公式ガイドライン](https://webservice.recruit.co.jp/doc/hotpepper/guideline.html)に従い、必要なクレジットを表示してください。
-
-## GitHub Pages のデプロイ
-
-`main` ブランチの `meshi-gacha/` に変更を push すると、[GitHub Actions](.github/workflows/deploy-meshi-gacha.yml) が Pages に自動デプロイします。GitHub リポジトリの **Settings > Pages** で公開元を **GitHub Actions** に設定してください。
+- フロントはVue 3（CDN読み込み、ビルド不要）で、`meshi-gacha/` にあります。
+- APIサーバーはEC2上のFastAPI（Python）で、nginx・ALB・Auto Scaling・RDSは使いません。データベースはEC2上のSQLiteで実装します。
+- 地名・駅名の検索はサーバー側でジオコーディングします（Nominatimを優先し、応答しなければPhotonにフォールバック。日本国内の結果だけを採用します）。
+- セキュリティヘッダーはCloudFrontで付与しています。WAFはCloudFrontに関連付けていません。
 
 ## リポジトリ構成
 
-- ルートの `index.html`: API を利用する旧サンプル
-- `meshi-gacha/`: Vue 3 のめしガチャ画面プロトタイプ
-- `hotpepper-config.example.js`: ローカル設定ファイルのひな形
-- `gourmet-nearby/`: 既存のローカルサーバー版アプリ
-- `基本設計書.md`: 制作の基本設計
-```text
+```
 .
 ├── .github/workflows/
-│   └── deploy-meshi-gacha.yml  # GitHub Pages へのデプロイ
-├── meshi-gacha/
-│   ├── index.html              # アプリ画面
-│   ├── styles.css              # スタイル
+│   ├── ci.yml                  # push / PR 時のテスト
+│   ├── deploy.yml              # 本番デプロイ（S3同期 + CloudFront無効化 + EC2更新）
+│   └── deploy-meshi-gacha.yml  # GitHub Pages へのデプロイ（旧公開用）
+├── meshi-gacha/                # フロントエンド（Vue 3、静的ファイル）
+│   ├── index.html
 │   ├── app.js                  # 画面操作・検索・抽選
-│   ├── server.ps1              # ローカル API サーバー
-│   └── README.md               # アプリの起動・利用方法
-├── 基本設計書.md
-├── インフラ基本設計.md
-└── デザインガイドライン.md
+│   ├── styles.css
+│   ├── cabinet-3d.js           # 結果画面の3D筐体
+│   ├── favicon.ico / apple-touch-icon.png / icon-512.png
+│   ├── server.ps1              # 旧ローカルサーバー（未使用）
+│   └── README.md
+├── backend/                    # バックエンド（FastAPI）
+│   ├── app/                    # main / search / db / geocode / hotpepper など
+│   ├── tests/                  # pytest
+│   ├── requirements.txt / requirements-dev.txt
+│   └── README.md
+├── 基本設計書.md                # アプリの基本設計
+├── インフラ基本設計.md          # AWSインフラの基本設計
+├── バックエンド仕様書.md        # APIの仕様
+├── フロントエンド内容.md
+├── フローチャート.md
+├── デザインガイドライン.md
+└── 画像追加済_めしガチャ_サービス・技術構成概要_(8).pptx
 ```
 
-設計資料: [基本設計書](基本設計書.md) / [インフラ基本設計書](インフラ基本設計.md) / [デザインガイドライン](デザインガイドライン.md)
+## ローカルで動かす
+
+### バックエンド（FastAPI）
+
+```powershell
+cd sotsugyo-project\backend
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements-dev.txt
+$env:HOTPEPPER_API_KEY = "取得したホットペッパーグルメAPIキー"
+.\.venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
+```
+
+`http://127.0.0.1:8000/` を開くと、バックエンドが配信する画面とAPIを同じオリジンで確認できます。APIキーが未設定でも画面とAPIサーバーは起動しますが、店舗検索APIは503を返します。
+
+テストは `backend/` で次のコマンドを実行します。
+
+```powershell
+.\.venv\Scripts\python -m pytest
+```
+
+### フロントエンドだけ確認する
+
+```powershell
+cd sotsugyo-project\meshi-gacha
+py -m http.server 8000
+```
+
+ブラウザーで `http://localhost:8000` を開きます。Three.jsをESモジュールとして読み込むため、`index.html` を直接開くのではなくHTTPサーバーを使ってください。詳しくは [meshi-gacha/README.md](./meshi-gacha/README.md) を確認してください。
+
+## デプロイ
+
+`main` ブランチへのpushでGitHub Actionsが動きます。
+
+- `ci.yml`：バックエンドのテスト（pytest）とフロントの構文チェック（`node --check`）。
+- `deploy.yml`：テスト通過後、フロントをS3へ同期してCloudFrontのキャッシュを無効化し、EC2で `git pull`・依存関係の更新・サービスの再起動・ヘルスチェックを行います。`meshi-gacha/**`・`backend/**`・`deploy.yml` の変更が対象です。
+
+## API
+
+| メソッド | パス | 内容 |
+| --- | --- | --- |
+| GET | `/api/health` | 死活確認 |
+| GET | `/api/genres` | ジャンル一覧（17件） |
+| POST | `/api/shops/search` | 画面が使う店舗検索 |
+| POST | `/api/search` | 旧検索（自動緩和・検索ログあり。現在の画面は未使用） |
+| POST | `/api/search-logs/{log_id}/selection` | 旧検索で決定した店舗を記録 |
+| POST | `/api/history` | 選んだ店を履歴に保存 |
+| GET | `/api/history` | Cookieに紐づく直近20件の履歴 |
+
+詳しくは [バックエンド仕様書](バックエンド仕様書.md) と [backend/README.md](./backend/README.md) を確認してください。
+
+## 使用技術とデータ表記
+
+- フロント：Vue 3、Three.js（CDN読み込み）
+- バックエンド：Python / FastAPI / SQLAlchemy / SQLite
+- インフラ：Amazon Route 53、CloudFront、S3、EC2（東京リージョン）
+- 店舗情報：[ホットペッパーグルメ Webサービス](https://webservice.recruit.co.jp/)
+- 地名検索：[Nominatim / OpenStreetMap](https://www.openstreetmap.org/copyright) / [Photon](https://photon.komoot.io/)
+
+店舗データはホットペッパーグルメAPIから取得し、データベースに長期保存しません。APIの利用条件に従い、必要なクレジット表記を行ってください。APIキーはサーバー側（環境変数）で管理し、ブラウザーへ公開しません。
+
+## 設計資料
+
+- [基本設計書](基本設計書.md)
+- [インフラ基本設計書](インフラ基本設計.md)
+- [バックエンド仕様書](バックエンド仕様書.md)
+- [デザインガイドライン](デザインガイドライン.md)
