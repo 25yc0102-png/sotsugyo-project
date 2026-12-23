@@ -172,8 +172,16 @@ createApp({
     });
     const canContinueFromLocation = computed(() => (
       (locationMode.value === "current" && currentLocation.value !== null)
-      || (locationMode.value === "place" && locationQuery.value.trim().length > 0)
+      || (
+        locationMode.value === "place"
+        && locationQuery.value.trim().length > 0
+        && !invalidPlaceQuery.value
+      )
     ));
+    const invalidPlaceQuery = computed(() => {
+      const query = locationQuery.value.trim().normalize("NFKC");
+      return query.length > 0 && /^[\p{N}\s.,\/-]+$/u.test(query);
+    });
     const searchLocation = computed(() => {
       if (locationMode.value === "current" && currentLocation.value) {
         return { kind: "current", ...currentLocation.value };
@@ -561,6 +569,7 @@ createApp({
     async function startSearch() {
       if (isSearching.value) return;
 
+      hasPulledLeverOnce.value = false;
       isSearching.value = true;
       errorMessage.value = "";
       reelStopCount.value = 0;
@@ -643,6 +652,7 @@ createApp({
       isLocating,
       isLoadingHistory,
       isSavingDecision,
+      invalidPlaceQuery,
       leverControlElement,
       leverActionLabel,
       leverControlCaption,

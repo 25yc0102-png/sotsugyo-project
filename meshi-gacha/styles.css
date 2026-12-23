@@ -2273,23 +2273,26 @@ h1 span {
 }
 
 .cabinet-reel-name {
-  width: 100%;
-  overflow: hidden;
+  width: 85%;
   color: #2a1714;
-  font-size: clamp(10px, 2.4vw, 15px);
+  font-size: clamp(8px, 2vw, 13px);
   font-weight: 900;
-  line-height: 1.25;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
   text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .cabinet-art-stage.is-spinning .cabinet-art {
   filter: drop-shadow(0 6px 6px #130a0b88);
 }
 
-.cabinet-art-stage.is-pulling .cabinet-lever-control::before {
-  animation: lever-pull 440ms ease-in-out both;
+.cabinet-art-stage.is-pulling:not(.is-spinning) {
+  animation: lever-cabinet-shake 440ms ease-out both;
+}
+
+.cabinet-art-stage.is-pulling:not(.is-spinning) .cabinet-lever-arm::before {
+  animation: lever-halo-pull 440ms ease-out both;
 }
 
 @keyframes reel-spin {
@@ -2308,15 +2311,28 @@ h1 span {
   border: 0;
   background: transparent;
   transform: translateX(-50%);
+  perspective: 420px;
   cursor: pointer;
   touch-action: manipulation;
 }
 
-.cabinet-lever-control::before {
+.cabinet-lever-arm {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 50%;
+  width: 68%;
+  height: 68%;
+  transform: translateX(-50%);
+  transform-origin: 50% 100%;
+  transform-style: preserve-3d;
+}
+
+.cabinet-lever-arm::before {
   position: absolute;
   top: 0;
   left: 50%;
-  width: 82%;
+  width: 128%;
   aspect-ratio: 1;
   border: 2px solid #ffe08a;
   border-radius: 50%;
@@ -2326,12 +2342,25 @@ h1 span {
   transform: translateX(-50%) scale(0.94);
 }
 
+.cabinet-lever-shaft {
+  position: absolute;
+  top: 27%;
+  left: 50%;
+  width: clamp(7px, 1.25vw, 10px);
+  height: 70%;
+  border: 1px solid #f4d273;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #58331d, #ffdf79 35%, #b26c24 72%, #4c2719);
+  box-shadow: 2px 3px 4px #10080999;
+  transform: translateX(-50%);
+}
+
 .cabinet-lever-knob {
   position: absolute;
-  z-index: 1;
+  z-index: 2;
   top: 0;
   left: 50%;
-  width: 88%;
+  width: 100%;
   aspect-ratio: 1;
   border: 2px solid #ffe27d;
   border-radius: 50%;
@@ -2354,11 +2383,15 @@ h1 span {
   transform: rotate(-32deg);
 }
 
-.cabinet-lever-control.is-pulling .cabinet-lever-knob {
-  transform: translateX(-50%) translateY(28%) rotate(9deg) scale(0.96);
+.cabinet-lever-control.is-pulling .cabinet-lever-arm {
+  animation: lever-pull 440ms cubic-bezier(0.24, 0.8, 0.32, 1) both;
 }
 
-.cabinet-lever-control.is-available::before {
+.cabinet-lever-control.is-pulling .cabinet-lever-knob {
+  box-shadow: 0 10px 16px #10070aaa, inset 0 2px 3px #fff6bd99, 0 0 18px #f34c32dd, 0 0 32px #ffae35cc;
+}
+
+.cabinet-lever-control.is-available .cabinet-lever-arm::before {
   animation: lever-prompt 1.5s ease-in-out infinite;
 }
 
@@ -2366,8 +2399,8 @@ h1 span {
   filter: brightness(1.45) drop-shadow(0 0 14px #fff2a5) drop-shadow(0 0 30px #ff6a24);
 }
 
-.cabinet-lever-control.is-first-draw-target::before {
-  width: 108%;
+.cabinet-lever-control.is-first-draw-target .cabinet-lever-arm::before {
+  width: 158%;
   border: 3px solid #fff6bd;
   box-shadow: 0 0 14px #fff0a1, 0 0 30px #ffc437, inset 0 0 14px #fff3b377;
   opacity: 1;
@@ -2455,8 +2488,40 @@ h1 span {
 }
 
 @keyframes lever-pull {
-  0%, 100% { transform: translateX(-50%) translateY(0); }
-  55% { transform: translateX(-50%) translateY(7px); }
+  0%, 100% {
+    transform: translateX(-50%) rotateX(0);
+  }
+  32% {
+    transform: translateX(-50%) rotateX(-58deg);
+  }
+  46% {
+    transform: translateX(-50%) rotateX(-52deg);
+  }
+  56% {
+    transform: translateX(-50%) rotateX(-60deg);
+  }
+  80% {
+    transform: translateX(-50%) rotateX(4deg);
+  }
+}
+
+@keyframes lever-halo-pull {
+  0%, 100% {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.94);
+  }
+  34%, 58% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.12);
+  }
+}
+
+@keyframes lever-cabinet-shake {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  32% { transform: translate(-2px, 1px) rotate(-0.35deg); }
+  48% { transform: translate(3px, -1px) rotate(0.45deg); }
+  62% { transform: translate(-2px, 1px) rotate(-0.25deg); }
+  76% { transform: translate(1px, 0) rotate(0.12deg); }
 }
 
 @keyframes result-shake-1 {
@@ -2551,7 +2616,7 @@ h1 span {
     animation: none;
   }
 
-  .cabinet-lever-control.is-available::before {
+  .cabinet-lever-control.is-available .cabinet-lever-arm::before {
     animation: none;
     opacity: 0.8;
   }
@@ -2825,6 +2890,7 @@ h1 span {
 .cabinet-reel-name {
   flex: 0 0 auto;
   margin-top: auto;
+  margin-bottom: 8px;
   padding: 2px 4px;
   color: #201411;
 }
@@ -2837,35 +2903,8 @@ h1 span {
   transform: translateX(-50%);
 }
 
-.cabinet-lever-control::before {
-  top: 0;
-  left: 50%;
-  width: 90%;
-  aspect-ratio: 1;
-}
-
-.cabinet-lever-control::after {
-  position: absolute;
-  top: 19%;
-  left: calc(50% - 5px);
-  width: 10px;
-  height: 48%;
-  border: 1px solid #f4d273;
-  border-radius: 6px;
-  background: linear-gradient(90deg, #58331d, #ffdf79 35%, #b26c24 72%, #4c2719);
-  box-shadow: 2px 3px 4px #10080999;
-  content: "";
-}
-
 .cabinet-lever-knob {
-  top: 0;
-  left: 50%;
-  width: 68%;
   z-index: 2;
-}
-
-.cabinet-lever-control.is-pulling .cabinet-lever-knob {
-  transform: translateX(-50%) translateY(28%) rotate(9deg) scale(0.96);
 }
 
 .lever-control-caption {
@@ -2947,11 +2986,6 @@ h1 span {
 
   .cabinet-reel-face {
     transform: translateY(-50%) rotateX(calc(var(--face-index) * 72deg)) translateZ(clamp(50px, 16vw, 68px));
-  }
-
-  .cabinet-lever-control::after {
-    width: 7px;
-    left: calc(50% - 3.5px);
   }
 
   .cabinet-lower-panel {
@@ -3197,7 +3231,7 @@ h1 span {
   .first-draw-title,
   .first-draw-bolt,
   .page-shell.screen-shake-intro,
-  .cabinet-lever-control.is-first-draw-target::before,
+  .cabinet-lever-control.is-first-draw-target .cabinet-lever-arm::before,
   .cabinet-lever-control.is-first-draw-target .cabinet-lever-knob {
     animation: none;
   }
@@ -3211,7 +3245,7 @@ h1 span {
     transform: translate(-50%, -50%);
   }
 
-  .cabinet-lever-control.is-first-draw-target::before {
+  .cabinet-lever-control.is-first-draw-target .cabinet-lever-arm::before {
     opacity: 1;
     transform: translateX(-50%) scale(1);
   }
@@ -3349,11 +3383,6 @@ h1 span {
   margin: 0;
   color: #172b24;
   overflow-wrap: anywhere;
-}
-
-.shop-payment-method {
-  color: #53675b;
-  font-weight: 700;
 }
 
 .shop-detail-actions {
