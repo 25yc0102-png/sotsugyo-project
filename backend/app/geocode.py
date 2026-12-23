@@ -2,6 +2,7 @@
 
 Nominatim を優先し、応答しない場合は Photon にフォールバックする。
 Nominatim 利用時は識別可能な User-Agent を送る（利用ポリシー対応）。
+日本国内の地名・駅名だけを対象とし、海外の同名・同番号の場所は採用しない。
 """
 
 import httpx
@@ -23,10 +24,13 @@ async def _geocode_photon(http: httpx.AsyncClient, place: str) -> tuple[float, f
     )
     response.raise_for_status()
     features = response.json().get("features", [])
-    if not features:
-        return None
-    lng, lat = features[0]["geometry"]["coordinates"]
-    return lat, lng
+    # Photon には国指定がないため、bbox だけでは韓国などが混ざる。
+    # 日本（countrycode == "JP"）の結果だけを採用する。
+    for feature in features:
+        if feature.get("properties", {}).get("countrycode") == "JP":
+            lng, lat = feature["geometry"]["coordinates"]
+            return lat, lng
+    return None
 
 
 async def _geocode_nominatim(http: httpx.AsyncClient, place: str) -> tuple[float, float] | None:
@@ -50,6 +54,9 @@ async def _geocode_nominatim(http: httpx.AsyncClient, place: str) -> tuple[float
 
 
 async def geocode(http: httpx.AsyncClient, place: str) -> tuple[float, float]:
+    # 数字だけの入力は地名・駅名ではないため、外部サービスに問い合わせない。
+    if place.strip().isdigit():
+        raise GeocodeError(f"「{place}」の場所が見つかりませんでした。")
     found = False
     for provider in (_geocode_nominatim, _geocode_photon):
         try:
